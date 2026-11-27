@@ -147276,7 +147276,7 @@
       "byte_length": 7,
       "original": " こうげき！",
       "original_hex": "00 0a 03 3a 07 ab ff",
-      "translated": " 攻击!",
+      "translated": "",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811CC58"
@@ -176505,7 +176505,7 @@
       "byte_length": 8,
       "original": "\\0C\\00\n\\01",
       "original_hex": "fd 0c fd 00 fe fd 01 ff",
-      "translated": "",
+      "translated": "\\0C使出了\\01",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BD48"

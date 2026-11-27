@@ -139,8 +139,196 @@ NickCopyCellsAlt_Tramp:
 .org 0x0811C776
     bl NickSlot_Tramp
 
+; ★★ 2026-11-27：\0C 分支的第二条取名字路径（画面实际用的是这条）★★
+;
+; 静态：\0C 分支 = 0x0811C20C，体内有**两处** GetMonData：
+;   0x0811C776  bl（已 hook 为 NickSlot_Tramp）—— 带 party 索引计算
+;   0x0811C7AA  bl 0x08039F24  mon,2,sp       —— ★ 本 hook
+;
+; 动态（GDB 0x0811C7AE 断点，看 LR 区分）实测：
+;   LR=0x0803A564 -> sp 是中文（f7 00 05 7d 火焰鸡）  ← 走 0x0811C776 那条
+;   LR=0x08039FBA -> sp 是日文（96 5c 84 ae 73 バシャーモ）← 走 0x0811C7AA 这条
+;   后者 r2=0x03004298（gPlayerParty+8 昵称）/ r3=0x0202362C（显示缓冲）
+;   ⇒ 出招句「バシャーモ使出了抓」用的就是这条，必须单独 hook。
+;
+; 进入本 hook 时（0x0811C7AA 处）：r0=mon, r1=2, r2=sp(dst)
+; 与 NickSlot_Hook 契约完全一致，直接复用。
+.org 0x0811C7AA
+    bl NickSlot2_Tramp
+
 .org 0x081B504C
 NickSlot_Tramp:
     ldr r3, =(NickSlot_Hook | 1)
     bx  r3
 .pool
+
+.org 0x081B50D8
+NickSlot2_Tramp:
+    ldr r3, =(NickSlot_Hook | 1)
+    bx  r3
+.pool
+
+; =============================================================================
+; [P41] 战斗对话框 `\0C` / `\0F` 名字：用 species 查新表写完整中文名
+; -----------------------------------------------------------------------------
+; ── 定位过程（2026-11-27，动态实测，非推演）─────────────────────────────
+; 在 GetMonData(0x08039F24) 设断点跑 battle_kill，统计 mode==2(NICKNAME) 的
+; 调用者 LR，共 21 次，分布：
+;   0x0806B370  12 次  （背包/其他）
+;   0x08042434   3 次  （血条框，已有 NickFullName hook）
+;   0x0811C7AE   2 次  （遭遇文本，已有 NickSlot hook）
+;   0x0811C9E6   2 次  ← ★ 本 hook 目标：战斗对话框 \0C/\0F
+;   0x0802BCAE / 0x08030CCA  各 1
+;
+; ── 反汇编 0x0811C9C8 起（实测）────────────────────────────────────────
+;   0x811C9D4  ldrb r1,[r4,#2]      ; r4 = 战斗槽项，[r4+2] = 槽号
+;   0x811C9D8  r0 = slot * 100
+;   0x811C9DA  ldr  r1,=0x03004290 ; 队伍基址
+;   0x811C9DC  r0 = &gBattleMons[slot]
+;   0x811C9DE  movs r1, #2          ; MON_DATA_NICKNAME
+;   0x811C9E0  mov  r2, sp          ; dst
+;   0x811C9E2  bl   0x08039F24      ; ★ GetMonData(mon,2,dst) ← 本 hook
+;   0x811C9E6  b    0x811CA28
+;
+; 进入本 hook 时寄存器：r0=mon, r1=2, r2=dst —— 与 NickSlot(0x0811C7AA)
+; 完全一致，故直接复用 NickSlot_Hook（species → 0x09EB0AF4 + species*24）。
+;
+; ── 为什么必须换数据源 ────────────────────────────────────────────────
+; nickname[10] 是 Gen3 存档定长字段，存的是**日文原名**（本项目铁律：
+; 存档绝不改成中文，否则串回日版乱码）。所以对话框读到的是
+; `バシャーモ`，而血条框因为走了 NickFullName 才显示「火焰鸡」。
+; 本 hook 与 NickSlot / NickFullName 同一套做法：读 species 查中文名表，
+; 存档一个字节都不碰。
+;
+; ── 跳转方式 ──────────────────────────────────────────────────────────
+; 0x0811C9E2 -> 0x08800000 距 6.9MB，超 bl 的 ±4MB ⇒ 两级跳。
+; 中继放在 0x081B5090（原版该处 112B 全 0 空洞；
+; 避开 0x081B5060/5070/5080/5088/504C 与 party 的 0x081B5100）。
+; =============================================================================
+
+.org 0x0811C9E2
+    bl NickDlg_Tramp
+
+.org 0x081B5090
+NickDlg_Tramp:
+    ldr r3, =(NickSlot_Hook | 1)
+    bx  r3
+.pool
+
+; =============================================================================
+; [P42] 通用「复制昵称」函数 0x0806B364：species 查新表写完整中文名
+; -----------------------------------------------------------------------------
+; 目标函数（实测反汇编）：
+;   0x0806B364  push {r4,lr}
+;   0x0806B366  adds r4, r1, #0     ; r4 = dst（第 2 参数）
+;   0x0806B368  movs r1, #2         ; MON_DATA_NICKNAME
+;   0x0806B36A  adds r2, r4, #0
+;   0x0806B36C  bl   0x08039F24     ; GetMonData(mon,2,dst)
+;   0x0806B370  adds r0, r4, #0
+;   0x0806B372  bl   0x08004290
+;   0x0806B376  pop  {r4} / pop {r1} / bx r1
+;
+; 全 ROM 实测 33 处调用者，其中 0x0811D164 / 0x0811D3B2 属于
+; BattleStringExpandPlaceholders 一族 —— 战斗对话框 `\0F`(B_TXT_BUFF3) 等
+; 占位符取名字走这里（帧 047 实测仍是 `バシャーモ要怎么做？` 即此路径）。
+;
+; 为什么单独写 hook 而不复用 NickSlot：本函数进入时 r1=dst、r2 尚未设置，
+; 而 NickSlot 读 r2 当 dst。
+;
+; 0x0806B364 -> 0x08800000 距 7.58MB，超 bl ±4MB ⇒ 两级跳。
+; 中继放 0x081B5098（原版该处起 104B 全 0 空洞，且是 2 字节对齐的偶数地址；
+; 已占用：0x081B504C/5060/5070/5080/5088/5090、party 的 0x081B5100..5104）。
+; ★ 不能放奇数地址 —— armips 会报 "Branch target must be halfword aligned"。
+; ★ 2026-11-27：本 hook 修正了「没保护 r9 导致整机卡死」的 bug。
+;   卡死根因（对照 NickSlot_Hook 后确认）：GetMonData 是 C 函数、走编译器
+;   序言，r9 属于 callee-saved；我们直接 bx 进它、绕过了正常调用边界，
+;   若 hook 自己不保存/恢复 r9，调用者（战斗主循环）的 r9 被改写 ⇒ 跑飞。
+;   修法：入口 mov r6, r9、出口 mov r9, r6（与 NickSlot_Hook 完全一致）。
+;
+; 挂载点（三处，都是 B_BUFF_MON_NICK 取昵称的去路）：
+;   0x0806B364  原函数入口：GetMonData(mon,2,dst) + StringGetEnd10(dst)
+;               —— `\00の こうげき！` 这类「名字の + 招式」的消息走这里，
+;                  是「バシャーモ」没被翻成「火焰鸡」的真正来源。
+;   0x0811D164 / 0x0811D3B2  BattleStringExpandPlaceholders 一族的具体取名字点
+; =============================================================================
+
+; ★★ 2026-11-27 三次尝试后的定论（卡死根因已确认，非猜测）★★
+;
+; 前两次都挂在**函数入口** 0x0806B364，两次都整机卡死
+; （battle_kill step=52 等 0x04000000 超时 900 帧，f=8206）。
+;
+; 根因（反汇编逐条核对）：
+;   0x0806B364  push {r4, lr}
+;   0x0806B366  adds r4, r1, #0
+;   0x0806B368  movs r1, #2
+;   0x0806B36A  adds r2, r4, #0
+;   0x0806B36C  bl   0x08039F24
+;   0x0806B370  adds r0, r4, #0
+;   0x0806B372  bl   0x08004290     ← StringGetEnd10(dst)
+;   0x0806B376  pop  {r4} / pop {r1} / bx r1
+;
+;   在入口放 bl，lr = 0x0806B368（函数体内），而入口的 push {r4,lr} 被
+;   bl 覆盖掉 ⇒ 栈上少了 8 字节。hook 里 bx lr 回到函数体内继续跑，
+;   走到尾部 pop {r4}/pop {r1} 时从「从未 push 过的栈」取值，r4/r1 都是
+;   垃圾 ⇒ 跑飞卡死。加 r9 保护也救不了（试过，仍卡死）。
+;
+; ⇒ 正确挂载点：只替换中间那条 `bl GetMonData`（0x0806B36C）。
+;   栈完全由原函数 push/pop 管理；hook 返回后 0x0806B370 会自己
+;   `adds r0,r4` 并调 StringGetEnd10(dst) 收尾，不会二次出错。
+; =============================================================================
+
+.org 0x0806B36C
+    bl NickBattleMsg_Tramp
+
+; ★★ 2026-11-27 找到「抓攻击」名字的真正来源（静态+动态双证）★★
+;
+; 静态：BattleStringExpandPlaceholders 是**跳转表**分发（0x0811C8F6:
+;   lsls r0,r1,#2 / mov pc,r0），表基址 0x0811C904，按消息类型 index：
+;     type 7 = B_BUFF_MON_NICK（battle_message.h:74 `#define B_BUFF_MON_NICK 7`）
+;   type 7 分支 = 0x0811CA66，体内有两条 GetMonData(mon,2,dst)：
+;     0x0811CA82  bank==0（我方，gPlayerParty）
+;     0x0811CA9A  bank!=0（敌方，gEnemyParty）
+;   两者 dst 都是 r6。
+;
+; 动态：RAM 快照 080.ram.bin 的 gDisplayedStringBattle(0x0202362C) 实测为
+;   96 5c 84 ae 73 | f7 00 03 0b | fe | f7 00 10 d4 | 00 | 攻 | 击 | 3c | ff
+;   = バシャーモ + 的 + \n + 抓 + 空格 + 攻击!
+;   ⇒ 名字是日文，确实由 type 7 的 GetMonData(NICKNAME) 填入。
+;
+; 之前挂 0x0806B36C 修好了「巨沼怪获得了…」，那是 type 4 分支走的另一条路；
+; 「抓攻击」走 type 7，必须单独挂这两处。
+.org 0x0811CA82
+    bl NickBuf7_Tramp
+.org 0x0811CA9A
+    bl NickBuf7_Tramp
+
+.org 0x0811D164
+    bl NickCopy_Tramp
+
+.org 0x0811D3B2
+    bl NickCopy_Tramp2
+
+.org 0x081B5098
+NickBattleMsg_Tramp:
+    ldr r3, =(NickBattleMsg_Hook | 1)
+    bx  r3
+.pool
+
+.org 0x081B50C8
+NickBuf7_Tramp:
+    ldr r3, =(NickBuf7_Hook | 1)
+    bx  r3
+.pool
+
+.org 0x081B50A8
+NickCopy_Tramp:
+    ldr r3, =(NickCopy_Hook | 1)
+    bx  r3
+.pool
+
+.org 0x081B50B8
+NickCopy_Tramp2:
+    ldr r3, =(NickCopy_Hook | 1)
+    bx  r3
+.pool
+

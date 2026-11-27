@@ -181,7 +181,11 @@ def looks_like_jp_text(
         return False
     body = s[:-1]
     if not (2 <= len(body) <= 512):
-        return False
+        # ★ 2026-11-27：`は`（0x083DCAEA）body 只有 1 字节 `1a`，是真碎串
+        #   （有 1 个实证 u32 指针 0x0811CBB8 指向）。仅在有硬指针证据
+        #   （allow_latin_heavy）时允许 1 字节假名串，其余仍按 ≥2 拒。
+        if not (allow_latin_heavy and len(body) == 1):
+            return False
     # 首尾 0x00 是空格/垫片（指针常落在正文前的 00 上）；只看内部 00 密度。
     if not allow_space_pad:
         interior = body.strip(b"\x00")
@@ -236,6 +240,21 @@ def looks_like_jp_text(
         i += 1
 
     if glyph < 2:
+        # ★ 2026-11-27：单字助词串（`は\n` / `は`）只有 1 个字形，但它们是
+        #   真实存在的拼接碎串（0x083DA4E6 / 0x083DCAEA，各有 1 个实证 u32
+        #   指针指向）。译成空串消掉「巨沼怪は」必须能注入，不能在字形数上被拒。
+        #   仅当调用方已用 has_ref（该地址存在指向它的 u32 指针）提供硬证据时放行，
+        #   避免把代码块误收成文本 —— 与 allow_latin_heavy 同一思路。
+        if allow_latin_heavy and glyph >= 1 and kanaish >= 1:
+            return True
+        # ★ 2026-11-27：纯参数串 `\0C\00\n\01`（0x083DBECA）glyph=0，
+        #   全由 FD xx / FE / FC xx 控制码组成，一个实字形都没有。
+        #   这种串是「出招句模板」（名字の+换行+招式名），必须能翻译注入，
+        #   否则画面永远显示日文名。
+        #   安全性：纯控制码序列不可能是 Thumb 代码（代码不会全是 FD xx），
+        #   且已要求 allow_latin_heavy（调用方已确认有 u32 指针指向它）。
+        if allow_latin_heavy and glyph == 0:
+            return True
         return False
     # 有实证指针的全角数字/拉丁 UI 串：只要含 ≥2 个假名就认（「わざマシン３２
     # １５００まい」latinish 占 6/15，比例规则必杀；「ＬＲ」这种 0 假名的仍然拒）。

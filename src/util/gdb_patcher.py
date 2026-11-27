@@ -1030,6 +1030,82 @@ def _on_pnc_entry(gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]) -> 
         ctx.log(f"  缓冲起点@0x{tptr:08X}: {whole.hex(' ')}")
 
 
+
+
+
+
+@handler("NickAfterHook")
+def _on_nick_after(gdb, regs, ctx, cfg):
+    """0x0811C7AE: hook 返回后，读 sp 里的名字内容，确认是中文还是日文。"""
+    sp = regs.get("r13", 0)
+    raw = _read_mem(gdb, sp, 20)
+    if not ctx._hit(raw):
+        return
+    ctx.log("")
+    ctx.log("[AfterHook] sp=0x%08X  %s" % (sp, raw.hex(" ")))
+
+
+@handler("WatchAppend")
+def _on_watch_append(gdb, regs, ctx, cfg):
+    """StringCopy(0x080042E8) 入口: 只记录 src 含日文名字节 96 5c 84 ae 73 的调用。"""
+    dst = regs.get("r0", 0)
+    src = regs.get("r1", 0)
+    lr = regs.get("r14", 0) & ~1
+    if not src or not (0x02000000 <= src < 0x0A000000):
+        return
+    raw = _read_mem(gdb, src, 8)
+    if len(raw) < 5:
+        return
+    target = bytes([0x96, 0x5C, 0x84, 0xAE, 0x73])
+    if raw[:5] != target:
+        return
+    if not ctx._hit((src, dst, lr)):
+        return
+    ctx.log("")
+    ctx.log("[NICK-SRC] dst=0x%08X src=0x%08X LR=0x%08X" % (dst, src, lr))
+    ctx.log("   src内容: %s" % raw.hex(" "))
+
+@handler("WriteDispDirect")
+def _on_write_disp_direct(gdb, regs, ctx, cfg):
+    """0x0802B532: bl StringCopy(显示缓冲, 模板) 的前一条。
+    r7=dst(显示缓冲), r1=模板指针。抓所有模板，直接看出招那句用哪条。"""
+    dst = regs.get("r7", 0)
+    src = regs.get("r1", 0)
+    lr = regs.get("r14", 0) & ~1
+    if not ctx._hit((dst, src)):
+        return
+    ctx.log("")
+    ctx.log("[Disp] dst=0x%08X src=0x%08X LR=0x%08X" % (dst, src, lr))
+    if 0x08000000 <= src < 0x0A000000:
+        ctx.log("   src(ROM): %s" % _read_mem(gdb, src, 32).hex(" "))
+    elif src:
+        ctx.log("   src: %s" % _read_mem(gdb, src, 32).hex(" "))
+
+
+@handler("WatchDispBuf")
+def _on_watch_disp(gdb, regs, ctx, cfg):
+    """抓所有写 gDisplayedStringBattle(0x0202362C) 附近的 StringCopy/StringCopyN。
+
+    只记录 dst 落在显示缓冲区（0x02023600..0x02023900）的调用，
+    避开海量无关拷贝。src 一并打印，能直接看出名字从哪来。
+    """
+    dst = regs.get("r0", 0)
+    src = regs.get("r1", 0)
+    n = regs.get("r2", 0)
+    lr = regs.get("r14", 0) & ~1
+    lo, hi = 0x02023600, 0x02023900
+    if not (lo <= dst < hi):
+        return
+    if not ctx._hit((dst, lr)):
+        return
+    ctx.log("")
+    ctx.log("[Write] dst=0x%08X src=0x%08X n=%s LR=0x%08X" % (dst, src, n, lr))
+    if src and 0x02000000 <= src < 0x04000000:
+        ctx.log("   src内容: %s" % _read_mem(gdb, src, 32).hex(" "))
+    if 0x08000000 <= src < 0x0A000000:
+        ctx.log("   src(ROM): %s" % _read_mem(gdb, src, 32).hex(" "))
+
+
 @handler("StringCopyN")
 def _on_strcpyn(gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]) -> None:
     """StringCopyN(dst=r0, src=r1, n=r2) 入口：定位「固定长度截断」类 BUG。
@@ -1051,6 +1127,40 @@ def _on_strcpyn(gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]) -> No
         ctx.log(f"  源串: {_read_mem(gdb, src, min(n + 8, 40)).hex(' ')}")
     if dst:
         ctx.log(f"  目标: {_read_mem(gdb, dst, min(n + 8, 40)).hex(' ')}")
+
+
+
+@handler("MsgTblLookup")
+def _on_msg_tbl(gdb, regs, ctx, cfg):
+    """0x0811C942: 消息表查表结果 r1 = 字符串指针。看取到哪条消息。"""
+    r1 = regs.get("r1", 0)
+    if not (0x08000000 <= r1 < 0x0A000000):
+        return
+    raw = _read_mem(gdb, r1, 24)
+    if not ctx._hit((r1, raw)):
+        return
+    ctx.log("")
+    ctx.log("[MsgTbl] str=0x%08X  %s" % (r1, raw.hex(" ")[:60]))
+
+
+@handler("NickHookDst2")
+def _on_nick_hook_dst2(gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict) -> None:
+    """同 NickHookDst，但读 gDisplayedStringBattle —— 这是真正送显的缓冲。"""
+    n = int(cfg.get("n") or 40)
+    dst = int(cfg.get("dst") or 0x020238CC, 0)
+    raw = _read_mem(gdb, dst, n)
+    ctx.log("")
+    ctx.log("[Disp] 0x%08X  %s" % (dst, raw.hex(" ")))
+
+
+@handler("NickHookDst")
+def _on_nick_hook_dst(gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict) -> None:
+    """hook 返回后 0x0806B370：读 dst(0x020231F0) 前 24B，确认写进去的是中文名还是日文。"""
+    n = int(cfg.get("n") or 24)
+    dst = int(cfg.get("dst") or 0x020231F0, 0)
+    raw = _read_mem(gdb, dst, n)
+    ctx.log("")
+    ctx.log("[NickHookDst] dst=0x%08X  %s" % (dst, raw.hex(" ")))
 
 
 @handler("NickSlotDump")

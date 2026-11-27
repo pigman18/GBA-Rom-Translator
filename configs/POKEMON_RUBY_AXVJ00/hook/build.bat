@@ -51,6 +51,12 @@ echo === Assembling battle\NickSlot_entry.s (P12 遭遇文本) ===
 %CC% %ASFLAGS% %BATTLE%\NickSlot_entry.s -o %BUILD%\NickSlot_entry.o
 echo === Assembling battle\NickFullName_entry.s (BUG-12 血条名字) ===
 %CC% %ASFLAGS% %BATTLE%\NickFullName_entry.s -o %BUILD%\NickFullName_entry.o
+echo === Assembling battle\NickCopy_entry.s (P42 通用复制昵称) ===
+%CC% %ASFLAGS% %BATTLE%\NickCopy_entry.s -o %BUILD%\NickCopy_entry.o
+echo === Assembling battle\NickBattleMsg_entry.s (P43 战斗消息取昵称) ===
+%CC% %ASFLAGS% %BATTLE%\NickBattleMsg_entry.s -o %BUILD%\NickBattleMsg_entry.o
+echo === Assembling battle\NickBuf7_entry.s (P44 B_BUFF_MON_NICK) ===
+%CC% %ASFLAGS% %BATTLE%\NickBuf7_entry.s -o %BUILD%\NickBuf7_entry.o
 
 echo === Compiling party\PartyMenuDoPrintMonNickname (BUG-13) ===
 %CC% %CFLAGS% %PARTY%\PartyMenuDoPrintMonNickname_hook.c -o %BUILD%\PartyMenuDoPrintMonNickname_hook.o
@@ -173,7 +179,7 @@ echo === Linking game.elf ===
   %BUILD%/PrintNextChar_hook.o ^
   %BUILD%/MapNamePopup_entry.o ^
   %BUILD%/MapNamePopup_hook.o ^
-  %BUILD%/NickSlot_entry.o %BUILD%/NickFullName_entry.o ^
+  %BUILD%/NickSlot_entry.o %BUILD%/NickFullName_entry.o %BUILD%/NickCopy_entry.o %BUILD%/NickBattleMsg_entry.o %BUILD%/NickBuf7_entry.o ^
   %BUILD%/PartyMenuDoPrintMonNickname_hook.o %BUILD%/PartyMenuDoPrintMonNickname_entry.o ^
   %BUILD%/UnusedPrintMonName_entry.o ^
   %BUILD%/UnusedPrintMonName_hook.o ^
@@ -211,7 +217,7 @@ rem Stream emit: no copy-vars, no silent fallback. Missing symbol -> no line ->
 rem armips errors at use site (loud failure beats jumping to 0x08800000).
 > %OUT%\game_syms.asm (
     echo ; Auto-generated from out/game.map - do not edit
-    for %%S in (MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook NickSlot_Hook NickFullName_Hook NickSkipTiler_Hook NickCopyCells_Hook NickCopyCellsAlt_Hook PartyMenuDoPrint_Hook PartyName_LookupJp) do (
+    for %%S in (MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook NickSlot_Hook NickFullName_Hook NickSkipTiler_Hook NickCopyCells_Hook NickCopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook PartyMenuDoPrint_Hook PartyName_LookupJp) do (
         for /f "tokens=1" %%a in ('findstr /R "%%S$" %OUT%\game.map') do @echo %%S equ %%a
     )
 )

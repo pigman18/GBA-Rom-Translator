@@ -4583,6 +4583,177 @@ tiles:
       replace: false
       slot: true
 gdb:
+- name: NickFallback
+  address: '0x08800072'
+  description: 'NickSlot_Hook fallback 分支：r0=mon, r4=mon, 说明 species 判定失败'
+  cfg:
+    n: 8
+  default: true
+- name: NickAfterHook
+  address: '0x0811C7AE'
+  description: 'NickSlot hook 返回后：读 sp 里的名字，确认中文/日文'
+  cfg:
+    n: 8
+  default: true
+- name: Param0
+  address: '0x0811BF84'
+  description: '参数号 00 处理：r1=参数指针'
+  cfg:
+    n: 8
+  default: true
+- name: ParamB
+  address: '0x0811C1A0'
+  description: '参数号 0B 我方名处理'
+  cfg:
+    n: 8
+  default: true
+- name: ParamC
+  address: '0x0811C20C'
+  description: '参数号 0C 我方名前缀处理'
+  cfg:
+    n: 8
+  default: true
+- name: ParamF
+  address: '0x0811C368'
+  description: '参数号 0F 场上名前缀处理'
+  cfg:
+    n: 8
+  default: true
+- name: NickSlotSpecies
+  address: '0x08800046'
+  description: 'NickSlot_Hook 内 GetMonData(species) 返回后：r0=species'
+  cfg:
+    n: 8
+  default: true
+- name: NickSlotEntry
+  address: '0x0811C776'
+  description: 'NickSlot_Tramp 跳板：确认 0C-param 取名字是否走这里'
+  cfg:
+    n: 8
+  default: true
+- name: NickField2
+  address: '0x0803A1D0'
+  description: 'GetMonData(MON_DATA_NICKNAME) 非蛋分支：mon+8 逐字节拷名字。r7=dst, sb=mon'
+  cfg:
+    n: 8
+  default: true
+- name: HealthboxNick
+  address: '0x08042430'
+  description: '血条框 GetMonData(NICKNAME)：确认对话框是否走这里'
+  cfg:
+    n: 8
+  default: true
+- name: ExpandType
+  address: '0x0811C8F0'
+  description: '展开函数内 cmp r1,#0x1f：看 r1(类型字节) 实际值'
+  cfg:
+    n: 8
+  default: true
+- name: ExpandFn
+  address: '0x0811C8CC'
+  description: '战斗文本展开函数：r0=源串 r1=目标缓冲'
+  cfg:
+    n: 8
+  default: true
+- name: SpeciesName6
+  address: '0x0811CA60'
+  description: 'type6 分支 bl 0x0803B11C：species 查名表，r0=dst r1=species'
+  cfg:
+    n: 8
+  default: true
+- name: SpeciesName7
+  address: '0x0811CA82'
+  description: 'type7 分支 GetMonData(NICKNAME) 我方'
+  cfg:
+    n: 8
+  default: true
+- name: WatchAppend
+  address: '0x0800431C'
+  description: 'StringAppend 返回点：抓日文名被追加进缓冲的那次'
+  cfg:
+    n: 8
+  default: true
+- name: WriteDispDirect
+  address: '0x0802B532'
+  description: 'bl StringCopy(显示缓冲, 模板)：抓出招句实际用的模板'
+  cfg:
+    n: 8
+  default: true
+- name: WatchDispBufB
+  address: '0x08004320'
+  description: 'StringCopyN 入口：抓写显示缓冲的调用'
+  cfg:
+    n: 8
+  default: true
+- name: WatchDispBufA
+  address: '0x080042E8'
+  description: 'StringCopy 入口：抓写显示缓冲的调用'
+  cfg:
+    n: 8
+  default: true
+- name: Buf7B
+  address: '0x0811CA9A'
+  description: 'type7 敌方 GetMonData(NICKNAME)'
+  cfg:
+    n: 8
+  default: true
+- name: Buf7A
+  address: '0x0811CA82'
+  description: 'type7 我方 GetMonData(NICKNAME)'
+  cfg:
+    n: 8
+  default: true
+- name: MsgTblLookup
+  address: '0x0811C944'
+  description: '消息表查表结果：r1=字符串指针，看取到哪条消息'
+  cfg:
+    n: 8
+  default: true
+- name: BattleExpand
+  address: '0x0811D570'
+  description: 'BattleStringExpandPlaceholders 入口：r0=src(消息模板), r1=dst。看模板地址是否命中三条目标串'
+  cfg:
+    n: 8
+  default: true
+- name: NickHookDst2
+  address: '0x0806B370'
+  description: 'hook 返回后读 gDisplayedStringBattle(0x020238CC)'
+  cfg:
+    n: 40
+    dst: '0x020238CC'
+    handler: NickHookDst
+  default: true
+- name: NickHookDst
+  address: '0x0806B370'
+  description: 'hook 返回后：读 dst(0x020231F0)，确认是中文名还是日文昵称'
+  cfg:
+    n: 24
+    dst: '0x020231F0'
+  default: true
+- name: NickB36CProbe
+  address: '0x0806B36C'
+  description: '0x0806B36C 处（被替换成 bl hook 前的位置）：确认战斗消息取昵称是否走到这里'
+  cfg:
+    n: 8
+  default: true
+- name: NickB36CAfter
+  address: '0x0806B370'
+  description: 'hook 返回后 0x0806B370：确认是否回到原函数收尾'
+  cfg:
+    n: 8
+  default: true
+- name: NickBattleMsgProbeX
+  address: '0x08800240'
+  description: 'NickBattleMsg_Hook 入口：验证战斗消息取昵称是否走到本 hook（r0=mon, r2=dst）'
+  cfg:
+    n: 8
+  default: true
+- name: GetMonDataNick
+  address: '0x08039F24'
+  description: 'GetMonData 入口：抓 mode==2（MON_DATA_NICKNAME）的调用者 LR，定位对话框取名字的调用点'
+  cfg:
+    n: 8
+  default: true
 - name: UnusedPrintMonName
   address: '0x0808DD60'
   description: 图鉴分类名覆盖（r0=name, r1=left, r2=top）；对照占位串覆盖逻辑

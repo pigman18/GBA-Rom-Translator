@@ -196,8 +196,13 @@ def _put_cache_rec(
         return
     key = _cache_key(original)
     rec: dict = {"status": int(status), "original": original}
-    if status == CACHE_STATUS_OK and translated:
-        rec["translated"] = translated
+    if status == CACHE_STATUS_OK:
+        # ★ status=200 = 「已翻译」，译文为空/空格也是**有意为之**：
+        #   日文助词（は/の）在中文里没有对应词，必须译成空串才能消掉
+        #   （见 0x083DA4E6 `は\n`：不译空则画面冒出「巨沼怪は」）。
+        #   只有 status 缺失或 404 才代表「没翻译」。所以这里存 None 也要落盘，
+        #   用 "" 表示「明确译空」，与「没有 translated 字段」（=未翻译）区分开。
+        rec["translated"] = translated if translated is not None else ""
     cache[key] = rec
 
 
@@ -217,6 +222,11 @@ def _zh_from_cache(cache: dict[str, dict], original: str, usable) -> str | None:
         return None
     tr = rec.get("translated") or ""
     orig = rec.get("original") or original
+    # ★ status=200 且 translated 显式存在（含 ""）= 「已翻译」。
+    #   空串是合法译文（消日文助词），不能因为 usable() 判否就丢掉，
+    #   否则 `は\n` 这类条目永远注入不进去。
+    if "translated" in rec and tr == "":
+        return ""
     if usable(orig, tr) or usable(original, tr) or usable(format_original(original), tr):
         return tr
     return None
@@ -340,9 +350,13 @@ def _save_translation_cache(path: Path, cache: dict[str, dict], usable=None) -> 
         if st != CACHE_STATUS_OK:
             continue
         tr = rec.get("translated") or ""
-        if not isinstance(tr, str) or not tr:
+        # ★ status=200 且「translated」键存在（哪怕是 ""）= 有意译文，必须落盘。
+        #   空串替代日文助词（は/の）是合法需求；丢掉它会让「巨沼怪は」永远修不掉。
+        #   只有「无 translated 键」才代表未翻译。
+        no_tr_key = "translated" not in rec
+        if not isinstance(tr, str) or (not tr and no_tr_key):
             continue
-        if usable is not None and not (
+        if tr and usable is not None and not (
             usable(orig, tr) or usable(canon, tr)
         ):
             continue
@@ -569,7 +583,10 @@ class TranslationEngine:
                 e["_cache_status"] = CACHE_STATUS_GARBLED
                 return
             zh = _zh_from_cache(cache, orig, self._usable_zh)
-            if not zh:
+            # ★ zh is None = 缓存无此条 / 404 / 不可用 ⇒ 未翻译，保持原样。
+            #   zh == "" = status=200 且**明确译空**（消日文助词）⇒ 必须采纳，
+            #   不能被 `if not zh` 当成「取不到」。用 is None 区分二者。
+            if zh is None:
                 return
             if e.get("translated") != zh:
                 e["translated"] = zh

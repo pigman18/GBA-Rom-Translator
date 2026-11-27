@@ -1460,7 +1460,16 @@ def build_write_plan(
             continue
         translated = entry.get("translated") or ""
         original = entry.get("original") or ""
-        if not translated or translated == original:
+        # ★ 「未翻译」的准确定义（2026-11-27 用户口径）：
+        #   texts_translated.json 里**不存在**、或 status=404 ⇒ 才算未翻译。
+        #   status=200 且 translated 显式存在（含 "" / " "）⇒ 是**有意译文**，
+        #   必须照常注入。日文助词（は/の/と）在中文里没有对应词，只能译成空串，
+        #   否则画面上会冒出「巨沼怪は」这种日文残留（0x083DA4E6 实测）。
+        #   _cache_status 由 _apply_cache_to_data 从缓存 status 带过来。
+        intentional_blank = (
+            entry.get("_cache_status") == 200 and translated == ""
+        )
+        if (not translated and not intentional_blank) or translated == original:
             skip.append({"id": eid, "module": module, "reason": "no_translation"})
             continue
         # 表模块已处理；落单条目若仍挂在表模块上（无译文已 skip）则忽略
@@ -1478,6 +1487,11 @@ def build_write_plan(
         body = _encode(
             translated, encoder, game_id=game_id, module=module,
         )
+        # ★ 有意译空：译成 "" 的条目要写「只有一个 EOS」的 body（FF），
+        #   这样原日文串被整体替换成空串，画面上不再冒出「は」。
+        #   这不是「编码失败」，不能落到下面的 encode_failed 分支。
+        if not body and intentional_blank:
+            body = b"\xFF"
         if not body:
             skip.append({"id": eid, "module": module, "reason": "encode_failed"})
             continue

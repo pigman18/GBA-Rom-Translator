@@ -96,7 +96,7 @@
  {
   "status": 200,
   "original": " こうげき！",
-  "translated": " 攻击!"
+  "translated": ""
  },
  {
   "status": 200,
@@ -2722,6 +2722,11 @@
   "status": 200,
   "original": "\\0Bさま\nにげた \\08だんを おいかけないと‥‥",
   "translated": "\\0B様\\nにげた \\08だんを おいかけ\\pないと‥‥"
+ },
+ {
+  "status": 200,
+  "original": "\\0C\\00\n\\01",
+  "translated": "\\0C使出了\\01"
  },
  {
   "status": 200,
@@ -32472,9 +32477,8 @@
   "translated": "哎!哎!很厉害吧!\\n房子建在水面上哦!\\p我就是在这里出生的!"
  },
  {
-  "status": 200,
-  "original": "の",
-  "translated": "的"
+  "status": 404,
+  "original": "の"
  },
  {
   "status": 404,
@@ -32658,9 +32662,8 @@
   "translated": "咱们悠哉悠哉地来比一\\n场吧?"
  },
  {
-  "status": 200,
-  "original": "は",
-  "translated": "是"
+  "status": 404,
+  "original": "は"
  },
  {
   "status": 200,
@@ -62773,7 +62776,7 @@
  {
   "status": 200,
   "original": "ポケモンを えらんで ください",
-  "translated": "请选择一只宝可梦"
+  "translated": "请选择"
  },
  {
   "status": 200,

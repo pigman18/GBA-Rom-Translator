@@ -156,6 +156,50 @@ NickCopyCellsAlt_Tramp:
 .org 0x0811C7AA
     bl NickSlot2_Tramp
 
+; ★★ 2026-11-28：解除 StringGetEnd10 的 13 字节硬上限（4 字名被截断）★★
+;
+; 症状（bot 实测 20261128T044532_942656 帧 091）：
+;   对话框显示「野生的负电拍↑倒下了！」
+;   第 4 个「拍」只剩一个孤立 F7 字节，画成一个残字（用户说的 ↑）。
+;
+; 静态证据：
+;   StringGetEnd10 @0x08004290
+;     0x8004292  adds r3, r0      ; r3 = buf
+;     0x8004294  movs r4, #0xd    ; ★ r4 = 13，硬编码上限
+;     0x8004298  ... 逐字节找 FF，找到就返回
+;     0x80042AA  cmp  r2, r4
+;     0x80042AC  blo  0x8004298   ; 未到 13 继续
+;     0x80042AE  adds r0, r3, r2
+;     0x80042B0  movs r1, #0xff
+;     0x80042B2  strb r1, [r0]    ; ★ 到 13 就强塞 FF 截断
+;
+;   调用点 0x0811C7B0  bl 0x08004290 —— 就在 \0C 分支刚取完名字之后。
+;
+; 为什么 13 字节不够：
+;   日文名按 1 字节/字设计（「マイナン」=4B + FF = 5B）；
+;   中文名是 4 字节/字（F7 00 hi lo）：
+;     3 字 = 12B + FF = 13B   ← 刚好卡线（火焰鸡能显示）
+;     4 字 = 16B + FF = 17B   ← ★ 超限，截到 3 字，「负电拍拍」只剩「负电拍」
+;     5 字 = 20B + FF = 21B   ← 更严重
+;
+; 实测显示缓冲（帧 091）：
+;   f7 00 04 24 | f7 00 03 2e | f7 00 0a 21 | f7
+;   负            电            拍            ← 孤立 f7（第 4 字被腰斩）
+;
+; 修法：中文名在名表里**自带 FF 终止符**，不需要按长度截断；
+;   把这个调用换成「遇 FF 即停、无上限」的原地截断即可。
+;
+; 注意：StringCopy @0x08004308 是 (dst, src) 两参数版，签名不符；
+;   这里自己写一个原地版 StrEndUnlim(buf)：扫到 FF 就返回，不做任何长度截断。
+.org 0x0811C7B0
+    bl StrEndUnlim_Tramp
+
+.org 0x081B50E4
+StrEndUnlim_Tramp:
+    ldr r3, =(StrEndUnlim | 1)
+    bx  r3
+.pool
+
 .org 0x081B504C
 NickSlot_Tramp:
     ldr r3, =(NickSlot_Hook | 1)

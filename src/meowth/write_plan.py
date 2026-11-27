@@ -59,6 +59,13 @@ def _prepare_text(text: str, *, game_id: str = "", module: str = "") -> str:
     """折行：按模块 ``word_count`` / ``wrap_pages`` 重排（道具说明=9 字只插 ``\\n``）。"""
     if not text:
         return text
+    # ★ 2026-11-28：纯空白译文（" " / "　"）原样返回。
+    #   这类译文是「有意留空」：日文助词 は/の 在中文里没有对应词，
+    #   译成空格让它占位但不显示字形（0x083DA4E6 实测需要）。
+    #   若交给 wrap_text，空格会被 strip 掉 → body 变成纯 FF（空串），
+    #   游戏仍按原样打印日文「は」，画面就是「巨沼怪は 获得了…」。
+    if not text.strip():
+        return text
     import re
 
     from .charmap import normalize_zh_punct

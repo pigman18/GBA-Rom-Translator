@@ -1021,7 +1021,7 @@
  {
   "status": 200,
   "original": "\\00\\01 けいけんちを もらった！\n\n",
-  "translated": "\\00获得了\\01点经验值!"
+  "translated": "\\00获得了\\01点经验值!\\p"
  },
  {
   "status": 200,
@@ -3151,7 +3151,7 @@
  {
   "status": 200,
   "original": "\\0Cは たおれた！\n\n",
-  "translated": "\\0C倒下了！"
+  "translated": "\\0C倒下了！\\p"
  },
  {
   "status": 200,
@@ -32664,11 +32664,6 @@
  {
   "status": 404,
   "original": "は"
- },
- {
-  "status": 200,
-  "original": "は\n",
-  "translated": "是"
  },
  {
   "status": 200,

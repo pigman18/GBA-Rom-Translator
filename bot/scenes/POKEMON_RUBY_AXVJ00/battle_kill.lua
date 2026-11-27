@@ -123,10 +123,13 @@ api.burst("bk_cast_frames", 40, 6)    -- ★ 出招文本/伤害/命中全过程
 api.shot("bk_after_cast")
 
 -- ===== 推完「打倒了」+ 经验结算 =====
-for i = 1, 4 do api.tap("A", 4, 40) end
-api.burst("bk_faint", 20, 6)          -- ★ 「倒下了」文本
-for i = 1, 14 do api.tap("A", 4, 36) end
-api.burst("bk_exp", 24, 8)            -- ★ 经验结算文本
+-- ★ 2026-11-28：译文补回 `\p`（等待按键）后，每条消息都要按键才推进。
+--   旧脚本「先按 N 次 A，再 burst」会把提示全部推过去，一帧都拍不到。
+--   改为「先 burst 抓当前停留画面，再按键推进」。
+api.burst("bk_faint", 20, 6)          -- ★ 「倒下了」文本（含等待）
+for i = 1, 6 do api.tap("A", 4, 40) end
+api.burst("bk_exp", 24, 8)            -- ★ 经验结算文本（含等待）
+for i = 1, 10 do api.tap("A", 4, 36) end
 api.shot("bk_exp_settled")
 
 return api.S

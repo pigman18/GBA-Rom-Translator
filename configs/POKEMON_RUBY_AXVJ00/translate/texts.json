@@ -142190,7 +142190,7 @@
       "byte_length": 19,
       "original": "\\00\\01 けいけんちを もらった！\n\n",
       "original_hex": "fd 00 fd 01 00 09 02 09 2e 11 2d 00 23 27 50 10 ab fb ff",
-      "translated": "\\00获得了\\01点经验值!",
+      "translated": "\\00获得了\\01点经验值!\\p",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x083DC274"
@@ -142448,7 +142448,7 @@
       "byte_length": 11,
       "original": "\\0Cは たおれた！\n\n",
       "original_hex": "fd 0c 1a 00 10 05 2a 10 ab fb ff",
-      "translated": "\\0C倒下了！",
+      "translated": "\\0C倒下了！\\p",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x083DC2B0"
@@ -175929,7 +175929,7 @@
       "byte_length": 3,
       "original": "は\n",
       "original_hex": "1a fe ff",
-      "translated": "",
+      "translated": " \n",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x083DC764"
@@ -176943,7 +176943,7 @@
       "byte_length": 3,
       "original": "は\n",
       "original_hex": "1a fe ff",
-      "translated": "",
+      "translated": " \n",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0813008C"

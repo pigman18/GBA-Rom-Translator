@@ -1,105 +1,138 @@
-"""修复译文里的 \\0X 参数丢失（2026-11-27）。
+"""修复译文开头的 \\0X 参数丢失（2026-11-27，战斗信息修复批次）。
 
-【问题】
-102 条译文把原文开头的 \\0X（宝可梦名/玩家名/道具名参数）整个丢了，
-导致游戏里名字位置空着或错位。例：
+## 数据层实测（14638 条全量核对，非推演）
 
-  [372] JP: \\02の\\nわざポイントが ふえた！\\CC09
-        CN: \\CC09的招式威力提升\\n了!\\CC09     ← \\02 丢了
+把原文开头的 `\\0X` 参数与译文逐条比对，三类互不重叠：
 
-【修复策略（只做能机械判定的部分）】
-  A. 原文以 \\0X 开头、译文以 \\n 或中文开头 ⇒ 把 \\0X 补回译文开头，
-     并去掉译文多余的前导 \\n。
-  B. 其余（参数出现在句中、或译文结构已大改）不碰，列出来人工处理。
+| 组 | 特征 | 条数 | 处理 |
+|---|---|---|---|
+| A | 译文**开头**是 `\\CCxx`（参数被误转成控制码） | 15 | 句首 `\\CC` 换回参数，句尾保留 |
+| B | 译文**完全不含** `\\CC` | 49 | 参数直接补回开头 |
+| C | `\\CC` 出现在**句中** | 4 | 不自动改，列清单人工处理 |
 
-用法：
-    python scripts/verify/fix_param_loss.py --dry-run    # 只看会改什么
-    python scripts/verify/fix_param_loss.py --apply      # 实际写入
+另有 69 条：参数已在句中（译者有意前移），**一字节不动**。
+
+## 为什么 A 组这样改是对的
+
+```
+JP: \\02の / こんらんが とけた\\CC09
+CN: \\CC09的混乱状态解除\\n了!\\CC09
+     ↑ 句首这个本该是 \\02（宝可梦名参数）
+```
+句尾的 `\\CC09` 是原文本来就有的，只有句首那个被误转，所以只换第一个。
+
+## 用法
+
+    python scripts/verify/fix_param_loss.py --dry-run
+    python scripts/verify/fix_param_loss.py --apply
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
 
-P = Path(__file__).resolve().parents[2] / "configs" / "POKEMON_RUBY_AXVJ00" / "translate" / "texts_translated.json"
+P = (
+    Path(__file__).resolve().parents[2]
+    / "configs"
+    / "POKEMON_RUBY_AXVJ00"
+    / "translate"
+    / "texts_translated.json"
+)
+
+BS = chr(92)
+CC_RE = re.compile(re.escape(BS) + r"CC[0-9A-Fa-f]{2}")
 
 
 def lead_params(s: str) -> str:
-    """取出字符串开头的连续 \\0X 参数（如 \\01\\05）。"""
     i = 0
-    while i + 2 < len(s) and s[i] == "\\" and s[i + 1] == "0":
+    while i + 2 < len(s) and s[i] == BS and s[i + 1] == "0":
         i += 3
     return s[:i]
 
 
-def has_param(s: str) -> bool:
-    return lead_params(s) != ""
+def split_params(lp: str) -> list[str]:
+    return [lp[i:i + 3] for i in range(0, len(lp), 3)]
+
+
+def classify(o: str, t: str) -> tuple[str, str] | None:
+    """返回 (组别, 说明)；不属任何组返回 None。"""
+    lp = lead_params(o)
+    if not lp or lead_params(t):
+        return None
+    paras = split_params(lp)
+    if any(p in t for p in paras):
+        return None  # 参数已在句中
+    m = CC_RE.match(t)
+    if m:
+        # 句首就是 \\CC：只有参数恰好 1 个时能机械换回，否则交人工
+        if len(paras) == 1:
+            return "A", paras[0]
+        return "C", paras[0]
+    if CC_RE.search(t):
+        return "C", paras[0]
+    return "B", lp
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--apply", action="store_true", help="实际写入")
-    ap.add_argument("--dry-run", action="store_true", help="只打印")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--only", choices=["A", "B", "C"], default="A",
+                    help="只修某一组。默认只修 A（句首 \\CC 换回参数，无翻译歧义）；"
+                         "B 组需要定参数插入位置、C 组在句中，都需人工定，不自动改")
     a = ap.parse_args()
 
     d = json.loads(P.read_text("utf-8"))
-    fixes: list[tuple[int, str, str, str]] = []   # (idx, old, new, reason)
-    manual: list[tuple[int, str, str]] = []
+    groups: dict[str, list] = {"A": [], "B": [], "C": []}
 
     for i, e in enumerate(d):
         o = e.get("original") or ""
         t = e.get("translated") or ""
         if not t:
             continue
-        lp = lead_params(o)
-        if not lp:
-            continue
-        if has_param(t):
-            continue  # 译文已有参数，跳过
-        # ★ 保守规则：译文里若已出现同名参数（只是不在开头），不自动补，
-        #   否则会变成 \02...\02 重复。这类交给人工。
-        if any(p in t for p in [lp[i:i + 3] for i in range(0, len(lp), 3)]):
-            manual.append((i, o, t))
-            continue
-        # A 类：原文开头有参数、译文没有 ⇒ 补回
-        body = t
-        changed = False
-        while body.startswith("\\n"):
-            body = body[2:]
-            changed = True
-        while body.startswith("\\p"):
-            body = body[2:]
-            changed = True
-        if body.startswith("\n"):
-            body = body[1:]
-            changed = True
-        new = lp + body
-        # 只在「去掉前导换行」或「纯属补参数」时自动改
-        if changed or body != t:
-            fixes.append((i, t, new, "补回开头参数"))
-        else:
-            manual.append((i, o, t))
+        r = classify(o, t)
+        if r:
+            groups[r[0]].append((i, r[1], o, t))
 
-    print(f"可自动修复: {len(fixes)} 条")
-    print(f"需人工判断: {len(manual)} 条")
+    print("A 句首是 \\CC : %d 条" % len(groups["A"]))
+    print("B 完全无 \\CC : %d 条" % len(groups["B"]))
+    print("C \\CC 在句中 : %d 条（不自动修）" % len(groups["C"]))
     print()
-    for i, old, new, why in fixes[:20]:
-        print(f"[{i}] {why}")
-        print(f"  旧: {old[:70]!r}")
-        print(f"  新: {new[:70]!r}")
-    if len(fixes) > 20:
-        print(f"  ...（共 {len(fixes)} 条）")
 
-    if a.apply and fixes:
+    todo = []
+    if "A" in a.only:
+        for i, para, _o, t in groups["A"]:
+            m = CC_RE.match(t)
+            new = para + t[m.end():]
+            todo.append((i, t, new, "A"))
+    if "B" in a.only:
+        todo += [(i, t, lp + t, "B") for i, lp, _o, t in groups["B"]]
+
+    print("将修 %d 条：" % len(todo))
+    for i, old, new, g in todo:
+        print("[%s][%d]" % (g, i))
+        print("   旧:", repr(old[:64]))
+        print("   新:", repr(new[:64]))
+    print()
+    if groups["C"]:
+        print("=== C 组（人工处理清单）===")
+        for i, para, o, t in groups["C"]:
+            print("[%d] 应补参数 %r" % (i, para))
+            print("   JP:", o[:56].replace(chr(10), " / "))
+            print("   CN:", t[:56])
+
+    if a.apply and todo:
         shutil.copy2(P, P.with_suffix(".json.bak_param"))
-        for i, _old, new, _why in fixes:
+        for i, _o, new, _g in todo:
             d[i]["translated"] = new
         P.write_text(json.dumps(d, ensure_ascii=False, indent=1), "utf-8")
-        print(f"\n[OK] 已写入 {len(fixes)} 条，备份 {P.name}.bak_param")
+        print("\n[OK] 已写入 %d 条，备份 %s.bak_param" % (len(todo), P.name))
     else:
         print("\n[dry-run] 未写入。加 --apply 执行。")
     return 0

@@ -4583,6 +4583,126 @@ tiles:
       replace: false
       slot: true
 gdb:
+- name: SpecNameOut
+  address: '0x0803B15E'
+  description: 'GetSpeciesName 返回前'
+  cfg:
+    n: 64
+  default: true
+- name: SpecName
+  address: '0x08037D0C'
+  description: 'GetSpeciesName 入口'
+  cfg:
+    n: 64
+  default: true
+- name: NickWrite
+  address: '0x0803A870'
+  description: 'SetMonData(NICKNAME) 拷贝起点，看源串'
+  cfg:
+    n: 64
+  default: true
+- name: FoeMon
+  address: '0x08042440'
+  description: '对手 mon 全貌含 species'
+  cfg:
+    n: 64
+  default: true
+- name: ChkCalc
+  address: '0x0803A036'
+  description: 'checksum 比较前：算出值 vs 存储值'
+  cfg:
+    n: 64
+  default: true
+- name: EggFlagRead
+  address: '0x0803A1AE'
+  description: 'GetMonData 读 mon+0x13 isBadEgg'
+  cfg:
+    n: 64
+  default: true
+- name: SymCtx2
+  address: '0x080032F8'
+  description: 'PrintNextChar 入口：fontNum / textMode'
+  cfg:
+    n: 32
+  default: true
+- name: EggAfter
+  address: '0x0803A212'
+  description: '蛋分支收尾，看最终字节数'
+  cfg:
+    n: 16
+  default: true
+- name: EggHit
+  address: '0x0803A1C6'
+  description: '蛋名字拷贝点（我们的 hook 入口）'
+  cfg:
+    n: 16
+  default: true
+- name: PartyName
+  address: '0x0806B288'
+  description: '队伍界面 nameBuffer 内容'
+  cfg:
+    n: 8
+  default: true
+- name: NFSrc
+  address: '0x088000BE'
+  description: 'hook 拷贝前：r6(名字源) 与 r4(dst)'
+  cfg:
+    n: 8
+  default: true
+- name: NFDst
+  address: '0x08042444'
+  description: 'hook写完后 dump gDSB'
+  cfg:
+    n: 8
+  default: true
+- name: NFMonRaw
+  address: '0x08042440'
+  description: 'hook A 入口：mon 与 src'
+  cfg:
+    n: 8
+  default: true
+- name: NFMonIn
+  address: '0x088000A8'
+  description: 'hook 内 GetMonData(species) 返回点'
+  cfg:
+    n: 8
+  default: true
+- name: NFMon
+  address: '0x08042440'
+  description: '记录 r5(mon) 与 species，查换宠时是否读错'
+  cfg:
+    n: 8
+  default: true
+- name: NFPreEnd
+  address: '0x08042436'
+  description: 'StringGetEnd10 调用点：确认已换成 StrEndUnlim'
+  cfg:
+    n: 8
+  default: true
+- name: StrEndUnlimAddr
+  address: '0x088002F8'
+  description: 'StrEndUnlim 本体入口'
+  cfg:
+    n: 8
+  default: true
+- name: NFDump
+  address: '0x08042440'
+  description: 'dump nickname 缓冲 + gBattleMons species'
+  cfg:
+    n: 8
+  default: true
+- name: NFSpecies
+  address: '0x08042440'
+  description: 'NickFullName hook A 入口(0x08042440)：r0=gDSB+3, r1=nickname'
+  cfg:
+    n: 8
+  default: true
+- name: NFSlot
+  address: '0x08042530'
+  description: '血条名字渲染前：看 species/pos 来源'
+  cfg:
+    n: 8
+  default: true
 - name: NickFallback
   address: '0x08800072'
   description: 'NickSlot_Hook fallback 分支：r0=mon, r4=mon, 说明 species 判定失败'

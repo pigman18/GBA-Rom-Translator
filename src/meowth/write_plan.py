@@ -55,6 +55,21 @@ def _write_disabled(mod: dict) -> bool:
     )
 
 
+_PUNCT_ONLY_CHARS = frozenset("！？。、，：…‥ー・「」『』（）【】～〜 　")
+
+
+def _is_punct_only_original(text: str) -> bool:
+    """原文是否「纯标点串」（≤3 字符且全是标点/空白）。
+
+    ★ 2026-11-28：这类串译成原文是正常的（中日文标点字形相同），
+    但**字节编码不同**（日文 ！=0xAB / 中文 ！=0x3C），必须照常注入，
+    否则画面露出日文标点（实测 0x083DBEEB 显示成 `<AB>`）。
+    """
+    if not text or len(text) > 3:
+        return False
+    return all(c in _PUNCT_ONLY_CHARS for c in text)
+
+
 def _prepare_text(text: str, *, game_id: str = "", module: str = "") -> str:
     """折行：按模块 ``word_count`` / ``wrap_pages`` 重排（道具说明=9 字只插 ``\\n``）。"""
     if not text:
@@ -189,6 +204,22 @@ def _try_fit_name(raw: bytes, cap: int) -> bytes | None:
     return _fit(body + b"\xFF", cap)
 
 
+def _skip_lits_of(mod: dict) -> set[int] | None:
+    """模块 ``write.skip`` → 文件偏移集合（供 plan_stride_rewrite 排除）。
+
+    配置里写 GBA 地址（``0x0803B140``）或文件偏移（``0x3B140``）均可。
+    """
+    write = mod.get("write") or {}
+    raw = write.get("skip") or []
+    if not raw:
+        return None
+    out: set[int] = set()
+    for a in raw:
+        v = int(str(a), 16) if not isinstance(a, int) else a
+        out.add(v - GBA_BASE if v >= GBA_BASE else v)
+    return out
+
+
 def _plan_table_stride(
     rom: bytes,
     name: str,
@@ -216,10 +247,16 @@ def _plan_table_stride(
     new_stride = _choose_stride(stride, need)
     if new_stride is None:
         new_stride = stride  # 最长已 ≤ 旧步长，仍搬表改基址
+    # write.skip：这些字面量槽保持原表（不改乘数展开）。
+    #   典型：species 名表同时被 GetSpeciesName 用，而它的返回值会被
+    #   SetMonData 写进 struct Pokemon.nickname[10]（10B 定长，塞不下中文）
+    #   → 必须让它继续读日文，否则溢出 +0x13(isBadEgg)、加密区失配 →
+    #   checksum 校验失败 → 对手贴图变蛋、名字显示「坏蛋」。
+    skip_lits = _skip_lits_of(mod)
     return _finish_table(
         rom, name, base, stride, count, rows, new_stride,
         name_off=0, old_cap=stride, new_cap=new_stride,
-        field_map=None, cursor=cursor,
+        field_map=None, cursor=cursor, skip_lits=skip_lits,
     )
 
 
@@ -237,6 +274,7 @@ def _finish_table(
     cursor: int,
     field_map: dict | None,
     new_cap: int | None = None,
+    skip_lits: set[int] | None = None,
 ) -> tuple[dict | None, int, str | None]:
     if new_cap is None:
         new_cap = new_stride
@@ -247,7 +285,8 @@ def _finish_table(
 
     if new_stride != old_stride:
         try:
-            plan = plan_stride_rewrite(rom, base, old_stride, new_stride)
+            plan = plan_stride_rewrite(rom, base, old_stride, new_stride,
+                                       skip_lits=skip_lits)
         except ValueError as exc:
             # 非 2 幂比：仍写表与基址，步长指令记入 note，由后续补乘法
             plan = None
@@ -321,6 +360,8 @@ def _finish_table(
                                 "label": patch.label,
                             })
                         for lit in sorted(set(lit_offs)):
+                            if skip_lits and lit in skip_lits:
+                                continue
                             literals.append({"off": f"0x{lit:X}"})
                         insns.extend(
                             _copy_limit_patches(
@@ -341,8 +382,13 @@ def _finish_table(
             note = note or f"没有 K 等于旧步长 {old_stride} 的站点"
 
     # 基址字面量：即使没改步长指令也要指到新区
+    #   ★ write.skip 的槽必须排除：它们要保持指向原表（见 _skip_lits_of 注释）。
+    #     漏这一处 = 步长没改（读 6B 布局）却把基址指到 24B 新表 →
+    #     取到的是「中文串的碎片」，正是「坏蛋/变蛋」那条事故链的入口。
     if not literals:
         for lit in find_literal_sites(rom, GBA_BASE + base):
+            if skip_lits and lit in skip_lits:
+                continue
             literals.append({"off": f"0x{lit:X}"})
 
     # 步长变了却改不了指令 → 半吊子表会读错槽，整张不写
@@ -1476,7 +1522,22 @@ def build_write_plan(
         intentional_blank = (
             entry.get("_cache_status") == 200 and translated == ""
         )
-        if (not translated and not intentional_blank) or translated == original:
+        # ★ 2026-11-28：原文==译文**不再一律跳过**（纯标点串必须能注入）。
+        #
+        # 中日文标点字形相同、字符串相等，但**字节编码完全不同**：
+        #   日文全角 ！= 单字节 0xAB；中文 ！= 单字节 0x3C（Sym 区字形）
+        #   `0x083DBEEB` 原版 = `ab ff`，若不注入就显示日文感叹号，
+        #   实测画面：「野生的多刺菊石兽使出了泥巴射击<AB>」（run 20261128T045721 帧 091）
+        #
+        # 判定：以下任一成立就照常注入（实际写出的是**中文编码**）：
+        #   a) 缓存确认过（status=200），译员显式确认这条要注入
+        #   b) 原文是**纯标点串**（≤3 字符且全是标点）—— 这类串原样相等
+        #      是完全正常的，但字节必须换成中文编码，否则画面露日文标点
+        _confirmed = entry.get("_cache_status") == 200
+        _punct_only = _is_punct_only_original(original)
+        if (not translated and not intentional_blank) or (
+            translated == original and not (_confirmed or _punct_only)
+        ):
             skip.append({"id": eid, "module": module, "reason": "no_translation"})
             continue
         # 表模块已处理；落单条目若仍挂在表模块上（无译文已 skip）则忽略

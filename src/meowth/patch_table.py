@@ -184,7 +184,22 @@ def plan_patch_table(
             stats["skipped"].append((name, f"最长 {need}B 放得进 {stride}"))
             continue
         try:
-            plan = plan_stride_rewrite(rom, base, stride, new_stride)
+            # write.skip：这些字面量槽保持指向原表（不改乘数展开）。
+            #   ⚠ 这里的地址写**GBA 地址**（0x08xxxxxx），转成文件偏移再传，
+            #     因为 find_literal_sites 返回的是文件偏移。
+            skip_gba = write.get("skip") or []
+            skip_lits = {
+                (_off(a) - GBA_BASE) if _off(a) >= GBA_BASE else _off(a)
+                for a in skip_gba
+            }
+            if skip_lits:
+                lines.append(
+                    f"; {name}: skip "
+                    + ", ".join(f"0x{a:06X}" for a in sorted(skip_lits))
+                    + "（保持原表）"
+                )
+            plan = plan_stride_rewrite(rom, base, stride, new_stride,
+                                       skip_lits=skip_lits or None)
         except ValueError as exc:
             stats["skipped"].append((name, str(exc)))
             lines.append(f"; {name}: {exc}")

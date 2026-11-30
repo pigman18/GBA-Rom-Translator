@@ -101,7 +101,13 @@
           "bytes": "0d 24",
           "label": "截断 5→13（BUG-8 第一层）"
         }
-      ]
+      ],
+      "write": {
+        "relocate": true,
+        "skip": [
+          "0x0803B140"
+        ]
+      }
     },
     "招式名": {
       "label": "词条·招式",
@@ -632,7 +638,7 @@
       "byte_length": 5,
       "original": "？？？",
       "original_hex": "ac ac ac ff",
-      "translated": "",
+      "translated": "？？？",
       "table_index": 9,
       "table_base": "0x081CBB0C",
       "is_fixed_table": true,
@@ -146770,7 +146776,7 @@
       "byte_length": 19,
       "original": "\\19の \\1Aは\n\\03を くりだした！",
       "original_hex": "fd 19 19 00 fd 1a 1a fe fd 03 2d 00 08 28 41 0c 10 ab ff",
-      "translated": "",
+      "translated": "\\19的 \\1A\n派出了\\03！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BBC4"
@@ -146787,7 +146793,7 @@
       "byte_length": 23,
       "original": "\\19の \\1Aは\n\\03と \\05を くりだした！",
       "original_hex": "fd 19 19 00 fd 1a 1a fe fd 03 14 00 fd 05 2d 00 08 28 41 0c 10 ab ff",
-      "translated": "",
+      "translated": "\\19的 \\1A\n派出了\\03和\\05！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BBAC"
@@ -146816,7 +146822,7 @@
       "byte_length": 15,
       "original": "\\1Dは\n\\03を くりだした！",
       "original_hex": "fd 1d 1a fe fd 03 2d 00 08 28 41 0c 10 ab ff",
-      "translated": "",
+      "translated": "\\1D派出了\\03！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BBC8"
@@ -146833,7 +146839,7 @@
       "byte_length": 19,
       "original": "\\1Dは\n\\03と \\05を くりだした！",
       "original_hex": "fd 1d 1a fe fd 03 14 00 fd 05 2d 00 08 28 41 0c 10 ab ff",
-      "translated": "",
+      "translated": "\\1D派出了\\03和\\05！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BBB0"
@@ -146883,7 +146889,7 @@
       "byte_length": 15,
       "original": "\\1Fは\n\\00を くりだした！",
       "original_hex": "fd 1f 1a fe fd 00 2d 00 08 28 41 0c 10 ab ff",
-      "translated": "\\00派出了!",
+      "translated": "\\1F派出了\\00！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BCDC"
@@ -146899,7 +146905,7 @@
       "byte_length": 9,
       "original": "ゆけっ！ \\00！",
       "original_hex": "25 09 50 ab 00 fd 00 ab ff",
-      "translated": "",
+      "translated": "去吧！\\00！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BC94"
@@ -146963,7 +146969,7 @@
       "byte_length": 24,
       "original": "\\1Cは \\08を くりだした！\nゆけっ！ \\06！",
       "original_hex": "fd 1c 1a 00 fd 08 2d 00 08 28 41 0c 10 ab fe 25 09 50 ab 00 fd 06 ab ff",
-      "translated": "",
+      "translated": "\\1C派出了\\08！\n去吧！\\06！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BB70"
@@ -146980,7 +146986,7 @@
       "byte_length": 14,
       "original": "\\00 もういい！\nもどれ！",
       "original_hex": "fd 00 00 23 03 02 02 ab fe 23 45 2a ab ff",
-      "translated": "",
+      "translated": "\\00，够了！\n回来！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BBF0"
@@ -146996,7 +147002,7 @@
       "byte_length": 8,
       "original": "\\00\nもどれ！",
       "original_hex": "fd 00 fe 23 45 2a ab ff",
-      "translated": "",
+      "translated": "\\00\n回来！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BC0C"
@@ -147012,7 +147018,7 @@
       "byte_length": 13,
       "original": "\\00 いいぞ！\nもどれ！",
       "original_hex": "fd 00 00 02 02 40 ab fe 23 45 2a ab ff",
-      "translated": "",
+      "translated": "\\00，干得好！\n回来！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BC20"
@@ -147028,7 +147034,7 @@
       "byte_length": 15,
       "original": "\\00 よくやった！\nもどれ！",
       "original_hex": "fd 00 00 26 08 24 50 10 ab fe 23 45 2a ab ff",
-      "translated": "",
+      "translated": "\\00，做得漂亮！\n回来！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BC1C"
@@ -147244,7 +147250,7 @@
       "byte_length": 8,
       "original": "を つかった！",
       "original_hex": "2d 00 12 06 50 10 ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811CC38"
@@ -147436,7 +147442,7 @@
       "byte_length": 8,
       "original": "を つかった！",
       "original_hex": "2d 00 12 06 50 10 ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": false,
       "pointer_sources": [],
       "pointer_addresses": []
@@ -147448,7 +147454,7 @@
       "byte_length": 8,
       "original": "を つかった！",
       "original_hex": "2d 00 12 06 50 10 ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": false,
       "pointer_sources": [],
       "pointer_addresses": []
@@ -147460,7 +147466,7 @@
       "byte_length": 8,
       "original": "を つかった！",
       "original_hex": "2d 00 12 06 50 10 ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": false,
       "pointer_sources": [],
       "pointer_addresses": []
@@ -158919,7 +158925,7 @@
       "byte_length": 2,
       "original": "！",
       "original_hex": "ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x08180C72"
@@ -161266,7 +161272,7 @@
       "byte_length": 2,
       "original": "ー",
       "original_hex": "ae ff",
-      "translated": "",
+      "translated": "ー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0802B580",
@@ -167784,7 +167790,7 @@
       "byte_length": 4,
       "original": "ーーー",
       "original_hex": "ae ae ae ff",
-      "translated": "",
+      "translated": "ーーー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x08047778"
@@ -171007,7 +171013,7 @@
       "byte_length": 2,
       "original": "：",
       "original_hex": "f0 ff",
-      "translated": "",
+      "translated": "：",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x08067B6C"
@@ -171744,7 +171750,7 @@
       "byte_length": 2,
       "original": "：",
       "original_hex": "f0 ff",
-      "translated": "",
+      "translated": "：",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x08090C0C",
@@ -176473,7 +176479,7 @@
       "byte_length": 9,
       "original": "ゆけっ！ \\02！",
       "original_hex": "25 09 50 ab 00 fd 02 ab ff",
-      "translated": "",
+      "translated": "去吧！\\02！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BB78"
@@ -176489,7 +176495,7 @@
       "byte_length": 13,
       "original": "ゆけっ！ \\02と \\04！",
       "original_hex": "25 09 50 ab 00 fd 02 14 00 fd 04 ab ff",
-      "translated": "",
+      "translated": "去吧！\\02和\\04！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811BB6C"
@@ -176537,7 +176543,7 @@
       "byte_length": 2,
       "original": "！",
       "original_hex": "ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0811CC6C"
@@ -176801,7 +176807,7 @@
       "byte_length": 2,
       "original": "ー",
       "original_hex": "ae ff",
-      "translated": "",
+      "translated": "ー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x08021D60"
@@ -178567,7 +178573,7 @@
       "byte_length": 2,
       "original": "ー",
       "original_hex": "ae ff",
-      "translated": "",
+      "translated": "ー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0809CA14"
@@ -178583,7 +178589,7 @@
       "byte_length": 3,
       "original": "ーー",
       "original_hex": "ae ae ff",
-      "translated": "",
+      "translated": "ーー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0809CA18"
@@ -178599,7 +178605,7 @@
       "byte_length": 4,
       "original": "ーーー",
       "original_hex": "ae ae ae ff",
-      "translated": "",
+      "translated": "ーーー",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x0809CD14",
@@ -179097,7 +179103,7 @@
       "byte_length": 2,
       "original": "！",
       "original_hex": "ab ff",
-      "translated": "",
+      "translated": "！",
       "is_pointer_based": true,
       "pointer_sources": [
         "0x083D1038"

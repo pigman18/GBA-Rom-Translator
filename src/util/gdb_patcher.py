@@ -1045,6 +1045,216 @@ def _on_nick_after(gdb, regs, ctx, cfg):
     ctx.log("[AfterHook] sp=0x%08X  %s" % (sp, raw.hex(" ")))
 
 
+
+@handler("NFDump")
+def _on_nf_dump(gdb, regs, ctx, cfg):
+    """0x08042440: dump nickname 缓冲内容，确认血条要渲染的字。"""
+    buf = regs.get("r1", 0)
+    n = regs.get("r2", 0) or 16
+    raw = _read_mem(gdb, buf, max(24, n))
+    if not ctx._hit(raw):
+        return
+    ctx.log("")
+    ctx.log("[NFDump] buf=0x%08X r2=%d  %s" % (buf, n, raw.hex(" ")))
+
+    # 同时 dump gBattleMons[0..3] 的 species（偏移 0x00，每条 0x64）
+    mons = _read_mem(gdb, 0x03004290, 0x64 * 4)
+    sp = []
+    for i in range(4):
+        sp.append(int.from_bytes(mons[i * 0x64:i * 0x64 + 4], "little"))
+    ctx.log("[NFDump] gBattleMons species[0..3] = %s" % [hex(x) for x in sp])
+
+
+
+@handler("NFMon")
+def _on_nf_mon(gdb, regs, ctx, cfg):
+    """0x088000A8: hook 内 GetMonData(mon,11) 返回后的 species。"""
+    mon = regs.get("r4", 0)
+    spret = regs.get("r0", 0)
+    tmp = regs.get("r2", 0)
+    key = (mon, spret)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[NFMon] mon=0x%08X  GetMonData(species) -> %d (0x%X)"
+             % (mon, spret, spret))
+    if tmp:
+        raw = _read_mem(gdb, tmp, 8)
+        ctx.log("[NFMon]   tmpbuf=%s" % raw.hex(" "))
+
+
+@handler("NFMonRaw")
+def _on_nf_raw(gdb, regs, ctx, cfg):
+    """0x08042440: 验证 nickname[10] 溢出是否踩到 +0x13(isBadEgg)。"""
+    mon = regs.get("r5", 0)
+    src = regs.get("r1", 0)
+    if not (0x02000000 <= mon < 0x03008000):
+        return
+    raw = _read_mem(gdb, mon, 0x28)
+    key = (mon, raw[8:20])
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[NFMon] mon=0x%08X" % mon)
+    ctx.log("[NFMon]   +00 %s" % raw[0x00:0x08].hex(" "))
+    ctx.log("[NFMon]   +08 %s   <- nickname[10]" % raw[0x08:0x12].hex(" "))
+    ctx.log("[NFMon]   +12 %02X (language)  +13 %02X (isBadEgg bit0=%d)"
+             % (raw[0x12], raw[0x13], raw[0x13] & 1))
+    ctx.log("[NFMon]   +14 %s" % raw[0x14:0x20].hex(" "))
+    if 0x02000000 <= src < 0x03008000:
+        ctx.log("[NFMon]   src=%s" % _read_mem(gdb, src, 16).hex(" "))
+
+
+@handler("EggHit")
+def _on_egg_hit(gdb, regs, ctx, cfg):
+    """0x0803A1C6: 蛋名字拷贝点，确认走的分支与已拷字节数。"""
+    i = regs.get("r4", -1)
+    src = regs.get("r2", 0)
+    dst = regs.get("r7", 0)
+    key = (i, src)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[EggHit] r4(i)=%d r2(src)=0x%08X r7(dst)=0x%08X" % (i, src, dst))
+    if 0x08000000 <= src < 0x0A000000:
+        ctx.log("[EggHit]   src=%s" % _read_mem(gdb, src, 12).hex(" "))
+    if 0x02000000 <= dst < 0x03008000:
+        ctx.log("[EggHit]   dst=%s" % _read_mem(gdb, dst, 12).hex(" "))
+
+
+@handler("EggAfter")
+def _on_egg_after(gdb, regs, ctx, cfg):
+    """0x0803A212: 蛋分支收尾（写 FF），看最终拷了多少字节。"""
+    i = regs.get("r4", -1)
+    dst = regs.get("r7", 0)
+    key = (i, dst)
+    if not ctx._hit(key):
+        return
+    ctx.log("[EggAfter] r4(i)=%d  dst[0..11]=%s" % (i, _read_mem(gdb, dst, 12).hex(" ")))
+
+
+@handler("SymCtx")
+def _on_sym_ctx(gdb, regs, ctx, cfg):
+    """0x080032F8 PrintNextChar 入口：抓 fontNum 与光标处的字符。"""
+    win = regs.get("r0", 0)
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    buf = _read_mem(gdb, win, 0x20)
+    font = buf[0x0B]
+    tm = buf[0x0A]
+    state = buf[0x04]
+    key = (font, tm, state, buf[8:12])
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[SymCtx] win=0x%08X fontNum=%d textMode=%d state=0x%02X"
+             % (win, font, tm, state))
+    ctx.log("[SymCtx]   win[0..31]=%s" % buf.hex(" "))
+
+
+@handler("EggFlagRead")
+def _on_egg_flag_read(gdb, regs, ctx, cfg):
+    """0x0803A1AE: GetMonData 读 mon+0x13 的 isBadEgg 位。
+
+    记录 mon 地址 + bit0，用于定位「谁把对手置成坏蛋」。
+    """
+    sb = regs.get("sb", None)
+    # 此处 r0 = sb（mon 指针），lr 是 0x0803A1B0
+    mon = regs.get("r0", 0)
+    if not (0x02000000 <= mon < 0x03008000):
+        return
+    raw = _read_mem(gdb, mon, 0x18)
+    flag = raw[0x13]
+    key = (mon, flag)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[EggFlag] mon=0x%08X  +13=0x%02X  bit0=%d  %s"
+             % (mon, flag, flag & 1, "★坏蛋" if (flag & 1) else "正常"))
+    ctx.log("[EggFlag]   +08=%s (nickname)" % raw[0x08:0x12].hex(" "))
+
+
+@handler("ChkCalc")
+def _on_chk_calc(gdb, regs, ctx, cfg):
+    """0x0803A036: 校验失败后 r2 已是 sb，读 mon 全貌。"""
+    mon = regs.get("r2", 0)
+    if not (0x02000000 <= mon < 0x03008000):
+        return
+    raw = _read_mem(gdb, mon, 0x50)
+    stored = int.from_bytes(raw[0x1C:0x1E], "little")
+    flag = raw[0x13]
+    key = (mon, flag)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[ChkCalc] ★校验失败 mon=0x%08X checksum存=0x%04X +13=0x%02X"
+             % (mon, stored, flag))
+    ctx.log("[ChkCalc]   +00=%s" % raw[0x00:0x08].hex(" "))
+    ctx.log("[ChkCalc]   +08=%s (nick)" % raw[0x08:0x12].hex(" "))
+    ctx.log("[ChkCalc]   +12..1F=%s" % raw[0x12:0x20].hex(" "))
+    ctx.log("[ChkCalc]   +20=%s" % raw[0x20:0x30].hex(" "))
+    ctx.log("[ChkCalc]   +30=%s" % raw[0x30:0x40].hex(" "))
+    ctx.log("[ChkCalc]   +40=%s" % raw[0x40:0x50].hex(" "))
+
+
+@handler("FoeMon")
+def _on_foe_mon(gdb, regs, ctx, cfg):
+    """0x08042440 血条取名字：dump mon 全貌，含 species (+0x00/0x28)。"""
+    mon = regs.get("r5", 0)
+    if not (0x02000000 <= mon < 0x03008000):
+        return
+    raw = _read_mem(gdb, mon, 0x50)
+    sp00 = int.from_bytes(raw[0x00:0x02], "little")
+    sp28 = int.from_bytes(raw[0x28:0x2C], "little") & 0xFFFF
+    key = (mon, sp00, sp28)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[FoeMon] mon=0x%08X +00(species?)=%d +28=%d +13=0x%02X"
+             % (mon, sp00, sp28, raw[0x13]))
+    ctx.log("[FoeMon]   +00=%s" % raw[0x00:0x08].hex(" "))
+    ctx.log("[FoeMon]   +08=%s (nick)" % raw[0x08:0x12].hex(" "))
+    ctx.log("[FoeMon]   +20=%s" % raw[0x20:0x30].hex(" "))
+
+
+@handler("NickWrite")
+def _on_nick_write(gdb, regs, ctx, cfg):
+    """0x0803A870: SetMonData(NICKNAME) 拷贝起点，看源串长度。"""
+    mon = regs.get("r7", 0)
+    src = regs.get("r4", 0)
+    if not (0x02000000 <= mon < 0x03008000):
+        return
+    if not (0x02000000 <= src < 0x03008000):
+        key = (mon, src, "rom")
+    else:
+        key = (mon, src, _read_mem(gdb, src, 12))
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[NickWrite] mon=0x%08X src=0x%08X" % (mon, src))
+    if 0x02000000 <= src < 0x03008000:
+        ctx.log("[NickWrite]   src=%s" % _read_mem(gdb, src, 20).hex(" "))
+    elif 0x08000000 <= src < 0x0A000000:
+        ctx.log("[NickWrite]   src(ROM)=%s" % _read_mem(gdb, src, 20).hex(" "))
+
+
+@handler("SpecName")
+def _on_spec_name(gdb, regs, ctx, cfg):
+    """0x08037D0C: SetMonData(mon,2,sp) 之前，看 sp 里 GetSpeciesName 的输出。"""
+    mon = regs.get("r7", 0)
+    buf = regs.get("r2", 0)
+    name = "?"
+    if not (0x02000000 <= buf < 0x03008000):
+        return
+    raw = _read_mem(gdb, buf, 24)
+    key = (mon, raw)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[SpecName] SetMonData(2) mon=0x%08X buf=0x%08X" % (mon, buf))
+    ctx.log("[SpecName]   buf=%s" % raw.hex(" "))
+
+
 @handler("WatchAppend")
 def _on_watch_append(gdb, regs, ctx, cfg):
     """StringCopy(0x080042E8) 入口: 只记录 src 含日文名字节 96 5c 84 ae 73 的调用。"""

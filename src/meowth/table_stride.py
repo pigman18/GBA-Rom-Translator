@@ -98,12 +98,19 @@ def find_literal_sites(rom: bytes, gba_addr: int) -> list[int]:
     return out
 
 
-def find_ldrs(rom: bytes, base: int, back: int = 4096) -> list[int]:
-    """找全部 ldr 站点（去重，保序）。"""
+def find_ldrs(rom: bytes, base: int, back: int = 4096,
+              skip_lits: "set[int] | None" = None) -> list[int]:
+    """找全部 ldr 站点（去重，保序）。
+
+    ``skip_lits``：要**排除**的字面量槽（文件偏移）。命中即整条 ldr 不计入，
+    于是该函数里的 ×old_stride 全部保持原样。
+    """
     gba = base + GBA_BASE
     ldrs: list[int] = []
     seen: set[int] = set()
     for lit in find_literal_sites(rom, gba):
+        if skip_lits and lit in skip_lits:
+            continue
         for off in range(max(0, lit - back), lit, 2):
             hw = struct.unpack_from("<H", rom, off)[0]
             if (hw & 0xF800) != 0x4800:
@@ -310,8 +317,13 @@ def plan_stride_rewrite(
     base: int,
     old_stride: int,
     new_stride: int,
+    skip_lits: "set[int] | None" = None,
 ) -> StridePlan:
-    """规划 stride 改写：只改 K == old_stride 的站点。"""
+    """规划 stride 改写：只改 K == old_stride 的站点。
+
+    ``skip_lits``：要排除的字面量槽（文件偏移）。命中则该 ldr 及其函数
+    内的全部 ×old_stride 计算链都不改，保持读原表。
+    """
     if new_stride <= old_stride:
         raise ValueError(f"new_stride {new_stride} <= old {old_stride}")
     ratio = new_stride // old_stride
@@ -321,7 +333,7 @@ def plan_stride_rewrite(
         raise ValueError(f"new_stride {new_stride} 超出 movs imm8")
 
     plan = StridePlan(base=base, old_stride=old_stride, new_stride=new_stride)
-    ldrs = find_ldrs(rom, base)
+    ldrs = find_ldrs(rom, base, skip_lits=skip_lits)
     plan.n_ldrs = len(ldrs)
     seen_mov: set[int] = set()
 
@@ -389,8 +401,17 @@ def plan_stride_rewrite(
     if plan.patches:
         seen_off = {p.offset for p in plan.patches}
         extra_delta = ratio.bit_length() - 1
+        # ★ skip 掉的 ldr 所在函数整段不许补扫：
+        #   否则同一函数若还有别的 ldr 指向别的表，补扫会把 ×old_stride 又改回来。
+        skip_funcs: set[tuple[int, int]] = set()
+        if skip_lits:
+            for lit in skip_lits:
+                if lit in find_literal_sites(rom, base + GBA_BASE):
+                    skip_funcs.add(_func_bounds(rom, lit))
         for ldr in ldrs:
             fstart, fend = _func_bounds(rom, ldr)
+            if (fstart, fend) in skip_funcs:
+                continue
             cand = (_scan_mul_sites(rom, fstart, fend, old_stride)
                     + _scan_split_mul(rom, fstart, fend, old_stride))
             for off2, rd2, rs2, imm2 in cand:

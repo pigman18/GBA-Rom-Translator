@@ -247,6 +247,15 @@ def looks_like_jp_text(
         #   避免把代码块误收成文本 —— 与 allow_latin_heavy 同一思路。
         if allow_latin_heavy and glyph >= 1 and kanaish >= 1:
             return True
+        # ★ 2026-11-28：**纯中性标点串**（！？。、ー 等 neutral 类）放行。
+        #   `0x083DBEEB` = `ab ff`（单个日文 ！）glyph=1、kanaish=0、
+        #   neutral=1 —— 上面的「≥1 假名」条件过不了，但它被真实模板引用
+        #   （三段拼接：野生的 + \0C使出了\01 + ！），必须能译成中文 ！(0x3C)。
+        #   实测画面：「野生的多刺菊石兽使出了泥巴射击<AB>」
+        #   （run 20261128T045721 帧 091）。
+        #   安全性：整串全是 neutral 字符（标点/空白），不可能是 Thumb 代码。
+        if allow_latin_heavy and glyph >= 1 and neutral == glyph:
+            return True
         # ★ 2026-11-27：纯参数串 `\0C\00\n\01`（0x083DBECA）glyph=0，
         #   全由 FD xx / FE / FC xx 控制码组成，一个实字形都没有。
         #   这种串是「出招句模板」（名字の+换行+招式名），必须能翻译注入，

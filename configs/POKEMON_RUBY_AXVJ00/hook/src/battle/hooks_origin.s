@@ -305,14 +305,18 @@ StrEndUnlim_Tramp:
 ;   安全性：蛋串来自 0x0956E4B0（redirect 后的新副本），自带 FF 终止符；
 ;   输出缓冲由调用方按 gDisplayedStringBattle 大小准备，最坏 8 字节，
 ;   小于该缓冲余量。
-.org 0x0803A1C6
-    bl EggNameCopy_Tramp
-
-.org 0x081B50F0
-EggNameCopy_Tramp:
-    ldr r3, =(EggNameCopy | 1)
-    bx  r3
-.pool
+; ★★ 2026-12-01 实验：暂时停用本 hook，验证它是否为「+0x43 被写 0x40 → checksum
+;    失配 0x4000 → 坏蛋」的写入者。停用后 0x0803A1C6 保持原版
+;    `cmp r4,#4 ; bls 0x803a1bc`，蛋名字回到 5 字节截断（坏蛋名会再显示成「坏手」）。
+;    这是**为定位根因而做的对照**，确认后立刻按正确方案重做。
+; .org 0x0803A1C6
+;     bl EggNameCopy_Tramp
+;
+; .org 0x081B50F0
+; EggNameCopy_Tramp:
+;     ldr r3, =(EggNameCopy | 1)
+;     bx  r3
+; .pool
 
 .org 0x081B504C
 NickSlot_Tramp:

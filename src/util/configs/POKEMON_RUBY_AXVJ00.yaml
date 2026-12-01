@@ -4643,6 +4643,21 @@ gdb:
   cfg:
     n: 32
   default: true
+# ★ 2026-12-01 诊断（BUG-15 坏蛋）：确认 type7 名字写入目标 r6 到底是
+#   栈缓冲还是 mon+0x08。0x0811CAA0 是 `adds r0, r6` 之后，r0 即 r6。
+- name: NickDst7
+  address: '0x0811CAA0'
+  description: 'type7 名字 dst（r0=r6）：判断是否写进 mon 结构'
+  cfg:
+    n: 64
+  default: false
+# ★ 2026-12-01 诊断：0x08042436 处 r0 = sp = 局部 nickname 缓冲地址
+- name: NickBufA
+  address: '0x08042436'
+  description: 'sub_80451A0 局部 nickname 缓冲地址（r0=sp）'
+  cfg:
+    n: 64
+  default: false
 - name: EggAfter
   address: '0x0803A212'
   description: '蛋分支收尾，看最终字节数'

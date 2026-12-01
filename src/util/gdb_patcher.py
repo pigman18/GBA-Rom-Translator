@@ -1255,6 +1255,83 @@ def _on_spec_name(gdb, regs, ctx, cfg):
     ctx.log("[SpecName]   buf=%s" % raw.hex(" "))
 
 
+@handler("PartyWin")
+def _on_party_win(gdb, regs, ctx, cfg):
+    """0x080032F8: 记录窗口的 fontNum / textMode，用于区分渲染路径。"""
+    win = regs.get("r0", 0)
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    raw = _read_mem(gdb, win, 0x24)
+    font = raw[0x0B]
+    tm = raw[0x0A]
+    tpl = int.from_bytes(raw[0x00:0x04], "little")
+    tptr = int.from_bytes(raw[0x10:0x14], "little")
+    key = (win, font, tm, tpl)
+    if not ctx._hit(key):
+        return
+    ctx.log("[PartyWin] win=0x%08X font=%d tm=%d tpl=0x%08X textptr=0x%08X"
+             % (win, font, tm, tpl, tptr))
+    if 0x08000000 <= tptr < 0x0A000000:
+        seg = _read_mem(gdb, tptr, 16)
+        ctx.log("[PartyWin]   text=%s" % seg.hex(" "))
+
+
+@handler("Glyph3D")
+def _on_glyph_3d(gdb, regs, ctx, cfg):
+    """0x080032F8: char stream 里出现 0x3D 时记录窗口参数。
+
+    不依赖 glyph 参数（PrintNextChar 入口 r1 才是字符）；直接从 win 的
+    文本指针读流，找 0x3D 是否在附近，并记录 font/tm/tile 基号。
+    """
+    win = regs.get("r0", 0)
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    raw = _read_mem(gdb, win, 0x24)
+    tptr = int.from_bytes(raw[0x10:0x14], "little")
+    idx = int.from_bytes(raw[0x14:0x16], "little")
+    if not (0x02000000 <= tptr < 0x03008000 or 0x08000000 <= tptr < 0x0A000000):
+        return
+    seg = _read_mem(gdb, tptr + idx, 4)
+    if not seg or seg[0] != 0x3D:
+        return
+    font = raw[0x0B]
+    tm = raw[0x0A]
+    tpl = int.from_bytes(raw[0x00:0x04], "little")
+    tb = int.from_bytes(raw[0x16:0x18], "little")
+    key = (win, font, tm, tpl)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[Glyph3D] ★ win=0x%08X font=%d tm=%d tpl=0x%08X TB=0x%X"
+             % (win, font, tm, tpl, tb))
+    ctx.log("[Glyph3D]   col=%d row=%d tptr=0x%08X idx=%d"
+             % (raw[0x1A], raw[0x1C], tptr, idx))
+
+
+@handler("VramStore")
+def _on_vram_store(gdb, regs, ctx, cfg):
+    """0x0880108C str r2,[r1,r3]: grid_pair_store 内联的首次 VRAM 写入。
+
+    r1 = base + ... , r3 = 偏移? 抓实际地址，判断问号字模落到哪。
+    """
+    r1 = regs.get("r1", 0)
+    r3 = regs.get("r3", 0)
+    addr = (r1 + r3) & 0xFFFFFFFF
+    # 只关心 0x06008xxx（tileData=0x06008000 区间）
+    if not (0x06008000 <= addr < 0x0600A000):
+        return
+    # 只抓 tile 0x2F..0x33 附近（问号冲突区）
+    t0 = (addr - 0x06008000) // 32
+    if not (0x2C <= t0 <= 0x36):
+        return
+    key = (addr, t0)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[VramStore] addr=0x%08X tile=0x%02X r1=0x%08X r3=0x%08X LR=0x%08X"
+             % (addr, t0, r1, r3, regs.get("r14", 0) & ~1))
+
+
 @handler("WatchAppend")
 def _on_watch_append(gdb, regs, ctx, cfg):
     """StringCopy(0x080042E8) 入口: 只记录 src 含日文名字节 96 5c 84 ae 73 的调用。"""

@@ -105,6 +105,17 @@ api.tap("DOWN", 4, 26)
 api.burst("sw_pick2", 8, 6)
 api.shot("sw_pick2_settled")
 
+-- ── ★ 按 A 弹出「要做什么？」确认菜单（用户截图 2026-11-30 那句话）──────
+--   用户实测：队伍列表按 A → 底部出现「要做什么？」+ 右侧「替换/查看能力/取消」。
+--   这一步是本次要修的标点 BUG 现场，必须单独 dump。
+api.tap("A", 4, 60)
+api.shot("sw_whattodo")          -- ★ dump：确认菜单那一帧
+-- ★ dump 换人界面「要做什么？」窗口全貌（BUG：末字 3D 渲染成碎片）
+if api.probe then
+    api.probe{ addr = 0x0202E658, len = 0x24, tag = "party_win" }
+end
+api.burst("sw_whattodo_burst", 10, 6)
+
 -- ── 确认替换：「はい」 ────────────────────────────────────────────────────
 api.tap("A", 4, 50)
 api.burst("sw_confirm", 12, 8)

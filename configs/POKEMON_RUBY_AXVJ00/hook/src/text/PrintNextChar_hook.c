@@ -150,7 +150,8 @@ static unsigned grid_row(TextPrinter *win)
  *   · 图鉴 row13 col1 展开后正是 row5 指着的 tile → 照旧翻，11 行不撞
  *   · 存档框确认句 col16 展开后本列无人引用 → 不翻 → 与信息框错开
  * 判据只扫「同一列」32 项，与 grid_tile_taken 同口径（排除本格自身）。 */
-static int grid_col_claims_tile(TextPrinter *win, unsigned col, uint16_t t0);
+static int grid_col_claims_tile(TextPrinter *win, unsigned row,
+                                unsigned col, uint16_t t0);
 
 static unsigned grid_store_col(TextPrinter *win, unsigned row, unsigned col)
 {
@@ -162,7 +163,7 @@ static unsigned grid_store_col(TextPrinter *win, unsigned row, unsigned col)
     /* 只翻低 4 位：保证结果仍在 [0, GRID_COLS_PER_SEG) 内 */
     unf = (uint16_t)((unsigned)win_u16(win, WIN_TILE_BASE) + 2u
                      + band * GRID_SEG_TILES + 2u * col);
-    return grid_col_claims_tile(win, col, unf) ? (col ^ 16u) : col;
+    return grid_col_claims_tile(win, row, col, unf) ? (col ^ 16u) : col;
 }
 
 static uint16_t grid_tile(TextPrinter *win, unsigned col)
@@ -285,13 +286,27 @@ static int grid_cell_own(TextPrinter *win, unsigned col,
 }
 
 /* 本列里除本格（上/下两行）之外，是否已有格子指向 t0（或 t0+1）。
- * 只扫同一列 32 项：撞车必然发生在「同 band 同列」上，跨列由 band 公式
- * 天然分开。判据与 grid_tile_taken 同口径（排除本格自身）。 */
-static int grid_col_claims_tile(TextPrinter *win, unsigned col, uint16_t t0)
+ * 只扫**同一 band** 的行：tile 公式 `TB+2+band*62+2*col` 只依赖 band，
+ * 不同 band 的行不可能指到同一 tile，把它们算进来是错的。
+ *
+ * ★ 2026-12-01 修「要做什么?」末字变乱码（换人界面）：
+ *   旧实现扫全部 32 行（注释写的是「必然同 band」，代码却没过 band）。
+ *   换人界面的菜单框装饰斜线落在 ty20（row=10 → band=2），指向 tile 0x11；
+ *   而问号在 ty17（row=8 → band=0），它的本征 tile 也正是 0x11。
+ *   旧代码据此判「0x11 已被占」→ grid_store_col 把 col 7 回绕成 23
+ *   → t0 = 3+2*23 = 0x31，撞上 col=23 那个 12px 汉字的本征 0x31
+ *   → 汉字（ncols>1 直接 return 本征，不做迁址）把问号字模覆盖掉，
+ *     屏幕上 tx7 显示的是 tx23 那个字的碎片。
+ *   tilemap 实测：ty17 tx7 = 0x031、ty17 tx23 = 0x031（同一对 tile）。
+ *
+ * 判据与 grid_tile_taken 同口径（排除本格自身）。 */
+static int grid_col_claims_tile(TextPrinter *win, unsigned row,
+                                unsigned col, uint16_t t0)
 {
     const uint8_t *tpl = win_template(win);
     const uint16_t *map;
     unsigned y;
+    unsigned band = row & (GRID_SEG_COUNT - 1u);
 
     if (!tpl || col >= GRID_TILEMAP_W)
         return 0;
@@ -300,6 +315,9 @@ static int grid_col_claims_tile(TextPrinter *win, unsigned col, uint16_t t0)
         return 0;
     for (y = 0u; y < GRID_TILEMAP_W; ++y) {
         unsigned v;
+        /* 该行 tilemap 行号折算回 row，band 不同则不可能共用本 tile */
+        if (((y >> 1) & (GRID_SEG_COUNT - 1u)) != band)
+            continue;
         if (grid_cell_own(win, col, col, y))
             continue;
         v = grid_tilemap_entry(map, col, y);

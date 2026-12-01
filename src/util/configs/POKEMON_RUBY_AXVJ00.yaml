@@ -4583,6 +4583,24 @@ tiles:
       replace: false
       slot: true
 gdb:
+- name: VramStore
+  address: '0x0880108C'
+  description: 'grid_pair_store 内联 VRAM 写：抓实际地址'
+  cfg:
+    n: 32
+  default: true
+- name: Glyph3D
+  address: '0x080032F8'
+  description: 'glyph=0x3D 打印时的窗口参数'
+  cfg:
+    n: 64
+  default: true
+- name: PartyWin
+  address: '0x080032F8'
+  description: 'PrintNextChar 入口：抓队伍界面的 win 参数'
+  cfg:
+    n: 64
+  default: true
 - name: SpecNameOut
   address: '0x0803B15E'
   description: 'GetSpeciesName 返回前'

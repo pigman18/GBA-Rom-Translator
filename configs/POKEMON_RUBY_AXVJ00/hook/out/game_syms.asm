@@ -24,4 +24,4 @@ NickBuf7_Hook equ 0x0880029c
 StrEndUnlim equ 0x088002f8
 EggNameCopy equ 0x08800314
 PartyMenuDoPrint_Hook equ 0x08800330
-PartyName_LookupJp equ 0x088017b4
+PartyName_LookupJp equ 0x088017cc

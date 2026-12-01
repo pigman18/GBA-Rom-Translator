@@ -44,6 +44,7 @@
 .include "./patches/start_menu.asm"
 .include "./patches/save_menu.asm"
 .include "./patches/lv_healthbox.asm"
+.include "./patches/shop_money_shift.asm"
 
 ; ---- C 文本引擎（jp2chs 全面接管）/ 字库 / slot 表 ----
 .org GameBinAddresses

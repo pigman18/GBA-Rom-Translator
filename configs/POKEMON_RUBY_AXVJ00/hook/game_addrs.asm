@@ -91,6 +91,18 @@ Bag_PrintTMName                       equ 0x080A0770  ; TM/浆果名 Print helpe
 ; 多 8px，避免顶破列表右缘。编号末位与名首相邻；抢 tile 由 grid_tile_resolved 防。
 DEX_NAME_COLUMN                        equ 0x16
 
+; --- 商店金钱框文字左移（BUG-17）---
+; 0x080B3050 原版 `adds r1, r6`（r1 = x = 金额打印的 left 入参）。
+; 改成 movs r1,#0xFF(-1)：0x080B2FF8 内部按 (x + 0xC0) & 0xFF 折算，
+; 于是 left 从 192 变成 191，只让文字列起点左移 1 格；
+; 窗口边框在 0x080B304A 用 r6 原值绘制，完全不受影响。
+SHOP_MONEY_TEXT_LEFT                   equ 0xFF
+
+; 窗口边框（0x080B304A）仍用原始 x，完全不受影响。
+; 左移后 12px 的「元」落在 c11+c12 白底，不再压 c13 边框（黑带消失）。
+
+
+
 ; --- Width / map-name popup ---
 ; 宽度函数定论见上方 String util 节注释（0x4B1C/0x4CC0 亦为 proximity 错猜）。
 ; 日版 DrawMapNamePopup：StringLength 后仍 GetMapName(fill=10) 填 0x00；

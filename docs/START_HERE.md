@@ -16,6 +16,7 @@
 | AXVJ | `POKEMON_RUBY_AXVJ00/20-渲染与钩子.md` | textMode 分派、字段、常量、补丁站点、已证伪 |
 | AXVJ | `POKEMON_RUBY_AXVJ00/30-问题与验证.md` | BUG 状态、BUG-9/BUG-10 定案、bot 流程、判据 |
 | AXVJ | `POKEMON_RUBY_AXVJ00/40-BUG根因台账.md` | **各 BUG 的根因 + 证据等级 + 已证伪的假根因** |
+| AXVJ | `POKEMON_RUBY_AXVJ00/70-改动影响范围与补丁层级.md` | **动手前必读：爆炸半径判定、三次翻车实录、向上找一级的定位法、armips 语法坑** |
 | AXVJ | `POKEMON_RUBY_AXVJ00/90-历史与已证伪.md` | 历史阶段、不再维护的概念、踩坑 |
 | 火红 | `FIRERED_BPRE00/00-12px与昵称参照.md` | 12px 实测、昵称槽解耦、不要照抄的部分 |
 | 归档 | `归档/*.md`（3 篇） | 窗口系统静态分析、11-11 渲染探索史、火红昵称槽解剖 —— 原始证据，非必读 |

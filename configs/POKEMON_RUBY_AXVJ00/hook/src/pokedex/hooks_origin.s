@@ -17,3 +17,10 @@
     ldr r3, =(UnusedPrintDecimalNum_Hook | 1)
     bx r3
 .pool
+
+; --- [P27] 图鉴列表页名字列改中文：整函数重实现 CreateMonName @0x0808AD44 ---
+;   原 buf 12B/上限10B 放不下中文，改为 40B + 按同一索引读 CN 表 0x089CA354。
+.org 0x0808AD44
+    ldr r3, =(CreateMonName_Hook | 1)
+    bx r3
+.pool

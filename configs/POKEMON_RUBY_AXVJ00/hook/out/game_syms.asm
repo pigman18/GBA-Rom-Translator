@@ -1,4 +1,5 @@
 ; Auto-generated from out/game.map - do not edit
+CreateMonName_Hook equ 0x08801c40
 MonName_HealthboxCopy equ 0x08801854
 GetMonNickname_Hook equ 0x088017f0
 MonName_ForDisplay equ 0x08801754

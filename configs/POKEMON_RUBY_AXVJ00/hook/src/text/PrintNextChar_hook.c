@@ -523,6 +523,11 @@ static unsigned fc_arg_count(uint8_t type)
     case FC_PLAYBGM:
     case FC_PLAYSE:
         return 2u;
+    case FC_CLEARWINDOW:
+        /* 实测 AXVJ：FC 0x10 带 2 字节参数（如逃跑消息 FC 10 11 00 うまく…），
+         * 原误当「清窗口/0 参数」，只吃 FC 10 留下 11 00 → 渲染成杂字「5 」。
+         * origin 引擎吃满 4 字节故干净。这里按 2 参数跳过。 */
+        return 2u;
     default:
         return 0u;   /* FC_ESCAPE 的被转义字节留给下一轮当普通 token 计宽 */
     }
@@ -552,10 +557,6 @@ static unsigned grid_width_adv(const uint8_t *text, uint16_t index, unsigned adv
         }
         if (c == 0xFCu) {
             uint8_t type = (i + 1u < index) ? text[i + 1u] : 0u;
-            if (type == FC_CLEARWINDOW) {
-                w = 0u;
-                tokens = 0u;
-            }
             i = (uint16_t)(i + 2u + fc_arg_count(type));
             continue;
         }
@@ -1941,8 +1942,9 @@ static int grid_ext_ctrl(TextPrinter *win, const uint8_t *text, uint16_t next)
         win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(p + 1u));
         return 1;
     case FC_CLEARWINDOW:
-        ((axv_win_fn)(ADDR_TEXT_CLEAR_WINDOW | 1u))(win);
-        win_set_u16(win, WIN_TEXT_INDEX, p);
+        /* AXVJ 实测 0x10 为 2 字节参数字符（非清窗）；原调 Text_Clear_Window
+         * 只是误判。这里仅跳过 2 个参数字节，避免残留被当字形渲染。 */
+        win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(p + 2u));
         return 2;
     default:
         win_set_u16(win, WIN_TEXT_INDEX, p);

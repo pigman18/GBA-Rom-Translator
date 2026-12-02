@@ -183,3 +183,7 @@ configs/*/fonts/bak/
 configs/*/fonts/bak_*/
 configs/*/fonts/*_firered*.bdf
 configs/*/fonts/*_firered*.csv
+
+# 编辑器/工具目录（2026-12-03）
+.dsh/
+

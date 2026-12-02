@@ -80,4 +80,16 @@
     ((unsigned)(h) - 1u - (((unsigned)(h) >= 6u) ? 1u : 0u) \
                        - (((unsigned)(h) >= 0x1Bu) ? 1u : 0u))
 
+/* textMode 3 落址（原版 0x080034A8 反汇编实测）：
+ *   tile = TB + 2 + (curX + curTX) + 30*(curY + curTY)
+ *     80034BC  lsls r1,r4,#4 / subs r1,r1,r4 / lsls r1,r1,#1  ⇒ r4*30
+ *   同字下半片用 (curY+curTY)+1 再算一次 ⇒ 下半片在 +30 tile。
+ * ⇒ 一个 16px 文本行占 30 列 × 2 行 tile，行与行不重叠、不折叠。 */
+#define GRID_TM3_ROW_STRIDE 30u
+
+/* textMode 3 的落址上界：窗口 tile 数据区 0x06008000 起 16KB(tile 0..511)
+ * 之后是同一 BG 的其它 charblock，0x0600F800(=tile 960) 起是文本 tilemap，
+ * 写进去会直接改表项。故 tm3 上限取 960（tm1 仍用 GRID_TILE_LIMIT）。 */
+#define GRID_TM3_TILE_LIMIT 960u
+
 #endif /* TEXT_GRID_H */

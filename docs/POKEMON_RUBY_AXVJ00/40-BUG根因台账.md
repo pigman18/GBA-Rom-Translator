@@ -302,3 +302,29 @@
 - `scripts/image/detect_residue_frames.py`
 - `scripts/maps/metatile_collision.py`
 
+
+---
+
+## 八、BUG-22 / BUG-23 定案（2026-12-02，动态实证）
+
+**范围**：`textMode==3` 窗口（PC 菜单 / 消息框 / 野外对话窗）在 A 方案（tm3 落址改回原版线性公式）落地后，消息框出现整行缺字、半字、串字。
+
+**根因 1：tm3 落址公式（A 方案本体，已被用户拍板）**
+- 原版 `0x080034A8`（capacity 反汇编）：`tile = win[TILE_BASE] + 2 + (curX + curTX) + 30*(curY + curTY)`，下半片 `+30`，行步长 30、线性不折叠。
+- 旧实现用 band 折叠 + `col^16` 翻半区，导致同一 tile 被两个窗口/两行共用，互相踩踏。
+- 现改为 `GRID_TM3_ROW_STRIDE 30` / `GRID_TM3_TILE_LIMIT 960`（tile 号上限，防写进 tilemap 表项）。tm0/tm1/tm2 未动。
+
+**根因 2：`grid_draw_pcs()` 传 `width_px = 0`（本条是真凶）**
+- `grid_draw_pcs()` 结尾调用 `grid_emit(win,&t,p0,p1,ncols,delta,phase,0u,0u,0u)`，`width_px` 恒为 0。
+- tm3 分支里 `c0 = width_px >> 3 = 0` ⇒ **所有 PCS 单字节字符（数字/标点/假名/玩家名）都按列 0 落址**，直接盖掉该行第一格。
+- 实证（DIAG 环 `0x0203E000`，`pc_prompt_probe` 帧 040/049）：消息框第二行「进行通信呢?」的首字「进」所在 tile `0x205` 在一帧内被写 4 次；其中两次 `phase=4, curTX=7, c0=0`，是上一提示串行尾的「?」（60px 行宽）被画回列 0 所致。写后立刻回读与 p0 一致 ⇒ 写入正确，是**后来的 PCS 覆盖**。
+- 修法：`grid_draw_pcs` 改为 `grid_emit(..., phase, width_px, 0u, 0u)`，`adv_px` 仍为 0（buffered 行走原版固定 +64）。
+
+**产物**：`hook/out/game.bin` 12540 B；`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba` 33,554,432 B，SHA `4BACBB1B6568645F0B797836BC27CA1056173CF2F31560B4FAB595801EF8379C`。**未提交，待用户实测。**
+
+**复测（bot，全部对当前产物）**
+- `pc_prompt_probe` `20261202T224243_544044`：消息框「要连接到哪台电脑 / 进行通信呢?」两行完整，`?` 无缺。
+- `pc_storage` `20261202T224832_690062`：`连上了真由美的电脑!`、菜单「取出宝可梦/寄存宝可梦/整理盒子/再见」、`同行宝可梦已经满了!` 均完整。
+- `bag` / `dex` / `battle_dialog` / `ui_sweep` / `options_sweep` / `house_mauville1` / `start_menu` / `pokemon_menu` / `mauville_city_boy` 抽样帧无缺字、无半字、无黑屏。
+- `mauville_city_boy` `20261202T225343_138714` 帧 050：`…宝可梦在对战中` 的「中」完整（BUG-22 半字现象未复现）。
+- 既有问题（非本轮引入）：玩家名 `ユウキ` 仍渲染成 `1ツキ`（旧产物用同场景同帧对比一致），属 PCS 假名渲染存量问题，未修。

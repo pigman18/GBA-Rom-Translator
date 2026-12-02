@@ -74,12 +74,15 @@ static void diag_emit(unsigned tag, unsigned code, unsigned phase,
                       unsigned fg, unsigned bg);
 static void diag_ctrl(unsigned tag, unsigned code, uint16_t index);
 static void diag_store(unsigned t0, const uint8_t *p0);
+static void diag_read(unsigned t0, uint32_t base, unsigned wpx,
+                      unsigned phase, TextPrinter *win);
 static void diag_pair(unsigned gidx, unsigned phase, unsigned ncols,
                       const uint8_t *p0, const uint8_t *p1);
 #else
 #define diag_emit(t,c,ph,w,gt,t0,fg,bg)          ((void)0)
 #define diag_ctrl(t,c,i)                         ((void)0)
 #define diag_store(t0,p0)                        ((void)0)
+#define diag_read(t0,b,w,ph,win)                 ((void)0)
 #define diag_pair(gi,ph,nc,a,b)                  ((void)0)
 #endif
 
@@ -636,6 +639,42 @@ static void grid_pair_store(const uint8_t *p, uint32_t addr)
         d[i] = s[i];
 }
 
+/* ★ 2026-12-02 BUG-23（A 方案）：tm3 的 8px×16px 列片在 VRAM 里不是连续
+ * 64B —— 上半片(行0..7)在 tile t，下半片(行8..15)在 tile t+30。
+ * 依据：反汇编 0x080034A8，第二个 tile 号用 (curY+curTY)+1 再乘 30。
+ * 所以拆成两个 32B 片分别读写；GRID_PAIR_BYTES 仍是 64B 的**内存**布局。 */
+static void grid_half_load(uint8_t *p, uint32_t addr)
+{
+    uint32_t *d = (uint32_t *)(void *)p;
+    const uint32_t *s = (const uint32_t *)(const void *)(uintptr_t)addr;
+    unsigned i;
+    for (i = 0u; i < GRID_PAIR_BYTES / 8u; ++i)
+        d[i] = s[i];
+}
+
+static void grid_half_store(const uint8_t *p, uint32_t addr)
+{
+    uint32_t *d = (uint32_t *)(void *)(uintptr_t)addr;
+    const uint32_t *s = (const uint32_t *)(const void *)p;
+    unsigned i;
+    for (i = 0u; i < GRID_PAIR_BYTES / 8u; ++i)
+        d[i] = s[i];
+}
+
+static void grid_tm3_load_col(uint8_t *p, uint32_t base, uint16_t t)
+{
+    grid_half_load(p, base + 32u * (uint32_t)t);
+    grid_half_load(p + GRID_PAIR_BYTES / 2u,
+                   base + 32u * (uint32_t)(t + GRID_TM3_ROW_STRIDE));
+}
+
+static void grid_tm3_store_col(const uint8_t *p, uint32_t base, uint16_t t)
+{
+    grid_half_store(p, base + 32u * (uint32_t)t);
+    grid_half_store(p + GRID_PAIR_BYTES / 2u,
+                    base + 32u * (uint32_t)(t + GRID_TM3_ROW_STRIDE));
+}
+
 /* 4bpp 低半字节 = 左像素（字库与 VRAM 同口径）。 */
 static uint8_t grid_pair_px(const uint8_t *p, unsigned x, unsigned y)
 {
@@ -706,6 +745,37 @@ static int grid_is_buffered(TextPrinter *win)
 
     return (win_u8(win, WIN_TEXTMODE) == 2u)
         || (tpl != 0 && win_u32(tpl, TPL_TILEMAP) == 0u);
+}
+
+/* =====================================================================
+ * textMode 3 线性落址（2026-12-02 BUG-23 / A 方案）
+ *
+ * 原版（反汇编 0x080034A8 实测）：
+ *   tile = TB + 2 + (curX+curTX) + 30*(curY+curTY)
+ *   同字下半片 = 上式用 (curY+curTY)+1 再算 ⇒ +30 tile
+ * ⇒ 32 个 tilemap 行各自占 30 tile 段，行间天然不重叠。
+ *
+ * 旧实现把 32 行折叠成 8 个 band（TB+2+(row&7)*62+2*col），再用
+ * grid_store_col 的 col^16 翻半区去避让 —— 折叠产生碰撞、避让只能换受害者。
+ * 实测：tile 0x00B 同时被 row1 col4(菜单) 与 row17 col4(消息框) 引用。
+ *
+ * 本引擎 12px 步进，curTX 按 8px 单位已不连续，故用**行内已打印像素**
+ * w_px 的 (w_px>>3) 代替 curTX；phase = w_px & 7。
+ * ===================================================================== */
+static int grid_is_tm3(TextPrinter *win)
+{
+    return win_u8(win, WIN_TEXTMODE) == 3u && !grid_is_buffered(win);
+}
+
+static uint16_t grid_tile_tm3(TextPrinter *win, unsigned wpx)
+{
+    unsigned row_raw = (unsigned)win_u8(win, WIN_CURSOR_Y)
+                     + (unsigned)win_u8(win, WIN_CURSOR_TILE_Y);
+
+    return (uint16_t)((unsigned)win_u16(win, WIN_TILE_BASE) + 2u
+                    + (unsigned)win_u8(win, WIN_CURSOR_X)
+                    + (wpx >> 3)
+                    + GRID_TM3_ROW_STRIDE * row_raw);
 }
 
 /* ★ 2026-11-24 BUG-12：buffered 窗每字缓冲字节数。
@@ -1049,6 +1119,37 @@ static void diag_ctrl(unsigned tag, unsigned code, uint16_t index)
     diag_write(diag_slot(), r);
 }
 
+/* tag=9：写完立刻回读：上半片 row3/row4 + 下半片 row3/row4 各 4B。
+ * 用于分辨「写错地址」与「写完又被别人覆盖」。 */
+static void diag_read(unsigned t0, uint32_t base, unsigned wpx,
+                      unsigned phase, TextPrinter *win)
+{
+    uint8_t r[DIAG_RECB];
+    const uint8_t *a = (const uint8_t *)(uintptr_t)(base + 32u * (uint32_t)t0);
+    const uint8_t *b = (const uint8_t *)(uintptr_t)
+        (base + 32u * (uint32_t)(t0 + GRID_TM3_ROW_STRIDE));
+    unsigned i;
+
+    for (i = 0u; i < DIAG_RECB; ++i)
+        r[i] = 0u;
+    r[0] = 9u;
+    r[1] = (uint8_t)(t0 & 0xFFu);
+    r[2] = (uint8_t)((t0 >> 8) & 0xFFu);
+    r[3] = (uint8_t)phase;
+    r[4] = win_u8(win, WIN_CURSOR_X);
+    r[5] = (uint8_t)((unsigned)win_u8(win, WIN_CURSOR_Y)
+                     + (unsigned)win_u8(win, WIN_CURSOR_TILE_Y));
+    r[6] = (uint8_t)(wpx >> 3);
+    r[7] = win_u8(win, WIN_CURSOR_TILE_X);
+    for (i = 0u; i < 4u; ++i) {
+        r[8u + i] = a[12u + i];
+        r[12u + i] = a[16u + i];
+        r[16u + i] = b[12u + i];
+        r[20u + i] = b[16u + i];
+    }
+    diag_write(diag_slot(), r);
+}
+
 /* tag=2：真正写进 VRAM 前一刻的快照。r[1..2]=t0，r[8..11]=p0 第 0 行，
  * r[12..15]=p0 第 3 行，r[16..19]=p0 第 4 行（用于确认「写的是不是这个字」）。 */
 static void diag_store(unsigned t0, const uint8_t *p0)
@@ -1166,6 +1267,49 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             win_set_u16(win, WIN_TILE_OFFSET,
                         (uint16_t)(win_u16(win, WIN_TILE_OFFSET)
                                    + 2u * delta));
+            return;
+        }
+
+        /* === textMode 3：原版线性落址（BUG-23 / A 方案）===
+         * tile = TB + 2 + curX + (w_px>>3) + 30*(curY+curTY)
+         * 上下半片分别在 t / t+30（反汇编 0x080034A8 实测）。
+         * 不走 band 折叠、不走 grid_tile_resolved/claim 翻半区。 */
+        if (grid_is_tm3(win)) {
+            uint16_t t3 = grid_tile_tm3(win, width_px);
+            unsigned extra = (ncols > 1u) ? (GRID_TM3_ROW_STRIDE + 1u)
+                                          : GRID_TM3_ROW_STRIDE;
+            unsigned c0 = width_px >> 3;
+
+            if ((unsigned)t3 + extra >= GRID_TM3_TILE_LIMIT) {
+                diag_ctrl(3u, (uint32_t)t3, 4u);
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
+                return;
+            }
+            diag_store(t3, p0);
+            grid_tm3_store_col(p0, t->base, t3);
+            if (ncols > 1u)
+                grid_tm3_store_col(p1, t->base, (uint16_t)(t3 + 1u));
+            diag_read(t3, t->base, width_px, phase, win);
+#ifdef GRID_DIAG
+            {
+                /* 写完把整列（64B 上/下半片）回读进 136B 环形区，供离线逐行比对。 */
+                uint32_t rb[(2u * GRID_PAIR_BYTES) / 4u];
+
+                grid_tm3_load_col((uint8_t *)(void *)rb, t->base, t3);
+                diag_pair(0x0F00u | ((unsigned)t3 & 0xFFu), 0u, ncols,
+                          (const uint8_t *)(void *)rb,
+                          (const uint8_t *)(void *)rb + GRID_PAIR_BYTES);
+            }
+#endif
+            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)c0);
+            UpdateTilemap_PreserveCursorX(win, t3,
+                (uint16_t)(t3 + GRID_TM3_ROW_STRIDE));
+            if (ncols > 1u) {
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(c0 + 1u));
+                UpdateTilemap_PreserveCursorX(win, (uint16_t)(t3 + 1u),
+                    (uint16_t)(t3 + 1u + GRID_TM3_ROW_STRIDE));
+            }
+            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
             return;
         }
 
@@ -1481,7 +1625,8 @@ static void grid_healthbox_decoration(uint8_t *p)
  * 挑回来，其余一律是背景色。 */
 static void grid_load(TextPrinter *win, GridTarget *t,
                       uint8_t *p0, uint8_t *p1,
-                      unsigned ncols, unsigned phase, uint8_t bg)
+                      unsigned ncols, unsigned phase, uint8_t bg,
+                      unsigned wpx)
 {
     unsigned x, y;
     uint32_t tmp[GRID_PAIR_BYTES / 4u];
@@ -1494,6 +1639,17 @@ static void grid_load(TextPrinter *win, GridTarget *t,
         return;
 
     if (!t->buffered) {
+        if (grid_is_tm3(win)) {
+            /* tm3：本字左列就在本字自己的 tile（t 与 t+30），不需要查
+             * tilemap 反查「上一字迁到哪」——线性落址下上一字必然结束在
+             * 本 tile 的左 phase 像素里。 */
+            uint16_t t3 = grid_tile_tm3(win, wpx);
+            unsigned extra = (ncols > 1u) ? 1u : 0u;
+
+            if ((unsigned)t3 + GRID_TM3_ROW_STRIDE + extra >= GRID_TM3_TILE_LIMIT)
+                return;                 /* 越界：不挑回，只保留 bg */
+            grid_tm3_load_col(q, t->base, t3);
+        } else {
         /* phase>0：左 4px 属上一字右缘；上一字可能已迁离本征，读 tilemap 实指。 */
         const uint8_t *tpl = win_template(win);
         const uint16_t *map;
@@ -1516,14 +1672,16 @@ static void grid_load(TextPrinter *win, GridTarget *t,
         if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > hi)
             return;
         addr = t->base + 32u * t0;
+        grid_pair_load(q, addr);
+        }
     } else {
         /* ★ 2026-11-24 BUG-12：读回也照原版「指针」模型。
          * grid_load 在 grid_emit 之前调用，此时 win[0x20] 仍指向本字单元
          * （emit 末尾才 +64），所以直接读 win[0x20] 就是本字地址。
          * 不能用 base+rel*64 —— 原版落址根本不用 cursorTileX。 */
         addr = win_u32(win, WIN_TILE_DATA);
+        grid_pair_load(q, addr);
     }
-    grid_pair_load(q, addr);
     /* 挑回本列左 phase 个像素：它们属于**上一个字**的右缘。
      *
      * ★ 2026-11-24：旧代码写死 `x < 4`，因为当时只有 12px（phase 最大 4）。
@@ -1737,7 +1895,7 @@ static void grid_draw_chs(TextPrinter *win, uint16_t gidx, unsigned phase,
     sh = grid_shadow(win);
     diag_emit(0u, gidx, phase, win, &t, grid_tile(win, t.col), fg, bg);
 
-    grid_load(win, &t, p0, p1, ncols, phase, bg);
+    grid_load(win, &t, p0, p1, ncols, phase, bg, width_px);
     /* ★ 2026-11-24 修 BUG-12：字模必须按 pad_top 读，且目标用同一 y。
      *
      * 字库槽 128B = 2 个 tile 列 × 16 行（grid_glyph_px：x>>3 选列、
@@ -1941,7 +2099,7 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
     }
     diag_emit(1u, glyph, phase, win, &t, grid_tile(win, t.col), fg, bg);
 
-    grid_load(win, &t, p0, p1, ncols, phase, bg);
+    grid_load(win, &t, p0, p1, ncols, phase, bg, width_px);
     for (sy = 0u; sy < 16u; ++sy) {
         for (sx = 0u; sx < 8u; ++sx) {
             unsigned dx = phase + sx;
@@ -1962,8 +2120,16 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
         }
     }
     /* ★ adv_px 传 0：PCS 走原版固定 +64（见 grid_emit 内的回归说明）。
-     * none 也不要传真实 adv —— 那会让 Lv 等 ASCII 字符落址错位。 */
-    grid_emit(win, &t, p0, p1, ncols, delta, phase, 0u, 0u, 0u);
+     * none 也不要传真实 adv —— 那会让 Lv 等 ASCII 字符落址错位。
+     *
+     * ★ 2026-12-02 BUG-23 修正：但 **width_px 必须传真实 _pw**。
+     *   旧实现写 0，tm3 线性落址用 (width_px>>3) 当列号 ⇒ 每个 PCS 字都
+     *   落到行首列 c0=0，把本行第一格覆盖成后面才出现的标点/数字。
+     *   DIAG 实证（run 20261202T223759）：上一提示串行尾 `？` 的
+     *   engine cursor=rel 7，却按 c0=0 写 tile 0x205，正好踩掉随后
+     *   「进」所在的格 —— 屏幕上就是行首两字残缺。
+     *   adv_px 仍为 0 不影响 buffered 的 +64（_step 会兜底成 1）。 */
+    grid_emit(win, &t, p0, p1, ncols, delta, phase, width_px, 0u, 0u);
 }
 
 /* =====================================================================

@@ -183,3 +183,14 @@
 - 教训：动 `PrintNextChar_hook.c` 这类**全局渲染**，判据不能只在目标场景抽样；「行号奇偶」不是可靠窗口判据。下一步若再修，应走**窗口实例/模板宽度白名单**或**专用小 hook**（仅作用于明确的消息框打印入口），并在全量真场景矩阵逐一读图。
 
 **BUG-20（整行残留）同样未修**，随本次回退一并撤销其实现，保留记录。
+
+**BUG-19 补充复现场景（2026-12-02，紫堇市/Mauville 商店右侧 boy 对话）**
+
+- 场景：`bot/scenes/POKEMON_RUBY_AXVJ00/mauville_city_boy.lua`（已提交）。
+  NPC＝`tools/pokeruby/data/maps/MauvilleCity/map.json` object_event0 `OBJ_EVENT_GFX_BOY_3 @ (29,16)`（`WANDER_LEFT_AND_RIGHT`），script `MauvilleCity_EventScript_Boy` → `MauvilleCity_Text_NurseHurtMonBackToHealth`（即截图「进行宝可梦对战固然不错…但如果自己的宝可梦在对战中受伤了，一定要温柔地照顾它们才行」）。地图 `0:2`；用 `pc_warp.sav`（带传送术）warp 到 (29,15)，boy 游走→轻点 DOWN 转身 + 连按 A 捕捉。
+- 复现（基线 `807170FE`，translated 帧 023/028/033）**两处症状**：
+  1. **首行右上小尾巴残字**（`不` / `在` 之后残留几格旧 tile，＝BUG-19 本体「行尾未清」）。
+  2. **回车前「错 / 要」缺右半**（被换行推到行首/行尾的**单个 12px 字，右半列缺失**；与行尾残留同源但机制不同，疑似行满时 12px 字跨到窗口右内界之外）。
+- **RAM 实测该对话窗口**：`win=0x0202E5DC tm=3 TPL=0x081BB46C TB=0x0001 curY=15/17` —— **与 PC 消息框（`连上了真由美的电脑!`）同族、同模板、同 textMode**。⇒ 证实 BUG-19 是**消息框通用问题**，不止 PC。
+- **影响范围初判**：所有「底部消息框」（`tm=3` + 模板 `0x081BB46C` + `curY=15/17`）——NPC 对话 / 战斗对话 / 商店提示 / 存档确认等；菜单/列表/图鉴走**其它模板**（`tm1` / `0x081BB544` 等），不在其列。待动态全场景统计进一步确认。
+- 状态：**未修**（当前基线 `807170FE`）。

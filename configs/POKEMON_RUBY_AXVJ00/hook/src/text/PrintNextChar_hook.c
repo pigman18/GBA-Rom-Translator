@@ -778,6 +778,31 @@ static uint16_t grid_tile_tm3(TextPrinter *win, unsigned wpx)
                     + GRID_TM3_ROW_STRIDE * row_raw);
 }
 
+/* ---------------------------------------------------------------------
+ * tm3 的行内像素游标就存在 WIN_TILE_OFFSET（0x18）里（2026-12-02 BUG-25）
+ *
+ * 为什么不再「从字符串反推」：w_px 原先是 grid_width_adv() 每字重算，
+ * 而字符串里 `FD xx`（玩家名/对手名等运行时内联占位符）在源码里只有
+ * 2 字节，重算只能给它算 8px；引擎运行时却把整段名字（本例 3 字 = 24px）
+ * 内联打印进来。于是「\01的电脑」里的「的」按 w_px=8 落址，比实际位置
+ * 左移 2 列，把名字的「ウ」「キ」两格直接覆盖 —— 这就是 PC 菜单显示
+ * 「ユ的电脑」/开始菜单「1ツキ」的真正根因，与落址公式无关。
+ *
+ * tm3 原版落址只用 curX+curTX（反汇编 0x080034A8），不读 TILE_OFFSET，
+ * 所以这个字段在 tm3 窗里是空闲的，正好用来存「本行已画出的真实像素」：
+ * 画完一个字就按**实际步进**累加，下一字直接读它，不依赖字符串解析。
+ * 换行(0xFE)/翻页(0xFB)/新串首字(index==0 且 curTX==0) 时归零。
+ * ------------------------------------------------------------------- */
+static unsigned grid_tm3_wpx(const TextPrinter *win)
+{
+    return (unsigned)win_u16(win, WIN_TILE_OFFSET);
+}
+
+static void grid_tm3_wpx_set(TextPrinter *win, unsigned px)
+{
+    win_set_u16(win, WIN_TILE_OFFSET, (uint16_t)px);
+}
+
 /* ★ 2026-11-24 BUG-12：buffered 窗每字缓冲字节数。
  *
  * 结论：**保持原版 64B/字，不做 128B**。
@@ -945,12 +970,11 @@ static void grid_clear_row_tail(TextPrinter *win, uint16_t ctrl_index)
      * 墨迹之后的第一列」开始，不能用光标 +1（实测会把 12px 字的右半
      * 削掉，见 BUG-24）。 */
     if (grid_is_tm3(win)) {
-        const uint8_t *text =
-            (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
-        uint8_t fn = win_u8(win, WIN_FONTNUM_REAL);
-        unsigned adv = (fn == 2u || fn == 4u) ? CHS_GLYPH_ADVANCE_SMALL
-                                             : CHS_GLYPH_ADVANCE_PX;
-        unsigned wpx = text ? grid_width_adv(text, ctrl_index, adv, 0) : 0u;
+        /* 起点 = curX + ceil(w_px/8)：12px 字占 1.5 列，必须从「最后一笔
+         * 墨迹之后的第一列」开始，不能用光标 +1（实测会把 12px 字的右半
+         * 削掉，见 BUG-24）。w_px 用**真实像素游标**（BUG-25），不再从
+         * 字符串反推：FD 玩家名占位符在源码里只有 2 字节，反推会少算。 */
+        unsigned wpx = grid_tm3_wpx(win);
         unsigned start = (unsigned)win_u8(win, WIN_CURSOR_X)
                        + ((wpx + 7u) >> 3);
 
@@ -1390,10 +1414,14 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             unsigned extra = (ncols > 1u) ? (GRID_TM3_ROW_STRIDE + 1u)
                                           : GRID_TM3_ROW_STRIDE;
             unsigned c0 = width_px >> 3;
+            /* 本字实际步进：CHS 由调用方给（12 / Small 10），PCS 传 0 ⇒ 8px。
+             * 只有 TM3 需要它来累加像素游标（见 grid_tm3_wpx 注释）。 */
+            unsigned adv = adv_px ? adv_px : CHS_GLYPH_ADVANCE_JP_PX;
 
             if ((unsigned)t3 + extra >= GRID_TM3_TILE_LIMIT) {
                 diag_ctrl(3u, (uint32_t)t3, 4u);
                 win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
+                grid_tm3_wpx_set(win, width_px + adv);
                 return;
             }
             diag_store(t3, p0);
@@ -1427,6 +1455,8 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
              *   右半盖掉（实测「分♥」只剩半个分）。ncols 由
              *   ceil((phase+ink)/8) 得出，正好是最后一笔墨迹之后的列。 */
             win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(c0 + ncols));
+            /* 像素游标按**本字真实步进**累加（不看字符串），下一字直接用它落址。 */
+            grid_tm3_wpx_set(win, width_px + adv);
             return;
         }
 
@@ -2154,6 +2184,13 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
         if (win_u8(win, WIN_TEXTMODE) == 0u)
             win_set_u16(win, WIN_TILE_OFFSET,
                         (uint16_t)(win_u16(win, WIN_TILE_OFFSET) + 2u));
+        /* tm3：空格同样是 8px 字位，像素游标必须 +8，否则后续中文左移。 */
+        if (grid_is_tm3(win)) {
+            unsigned wpx = grid_tm3_wpx(win) + CHS_GLYPH_ADVANCE_JP_PX;
+
+            grid_tm3_wpx_set(win, wpx);
+            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(wpx >> 3));
+        }
         return;
     }
     if (!grid_setup(win, &t)) {
@@ -2179,7 +2216,14 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
         shadowed = FontIsShadowed(fn);
         GetGlyphTilePointers_Origin(fn, glyph, &up, &lo);
         if (!up || !lo) {
-            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t.rel + delta));
+            if (grid_is_tm3(win)) {
+                unsigned wpx = width_px + CHS_GLYPH_ADVANCE_JP_PX;
+
+                grid_tm3_wpx_set(win, wpx);
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(wpx >> 3));
+            } else {
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t.rel + delta));
+            }
             return;
         }
         if (shadowed) {
@@ -2210,7 +2254,14 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
             }
         }
         if (blank) {
-            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t.rel + delta));
+            if (grid_is_tm3(win)) {
+                unsigned wpx = width_px + CHS_GLYPH_ADVANCE_JP_PX;
+
+                grid_tm3_wpx_set(win, wpx);
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(wpx >> 3));
+            } else {
+                win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t.rel + delta));
+            }
             return;
         }
     }
@@ -2380,6 +2431,9 @@ static int grid_control(TextPrinter *win, uint8_t c, uint16_t next)
     case 0xFB:
         grid_down_arrow(win);
         win_set_u16(win, WIN_STATE, AXV_STATE_WAIT_CLEAR);
+        /* 翻页后光标复位到文本区首行：本行像素游标归零（BUG-25）。 */
+        if (grid_is_tm3(win))
+            grid_tm3_wpx_set(win, 0u);
         return 2;
     case 0xFC: {
         const uint8_t *text =
@@ -2399,6 +2453,9 @@ static int grid_control(TextPrinter *win, uint8_t c, uint16_t next)
          *   多行文本才是本函数要处理的场景。 */
         grid_clear_row_tail(win, (uint16_t)(next - 1u));
         win_set_u16(win, WIN_STATE, AXV_STATE_NEWLINE);
+        /* 换行：下一行的像素游标从 0 起算（BUG-25）。 */
+        if (grid_is_tm3(win))
+            grid_tm3_wpx_set(win, 0u);
         return 2;
     case 0xFF:
         win_set_u16(win, WIN_STATE, AXV_STATE_END);
@@ -2446,6 +2503,14 @@ int PrintNextChar_Hook(TextPrinter *win)
         grid_clear_page_start(win);
     }
 
+    /* BUG-25：tm3 新串首字（index==0 且仍在行首）→ 像素游标归零。
+     * 引擎在行中内联名字时也会把 textIndex 复位成 0，但那时 curTX>0，
+     * 不能清零，否则名字会画回行首。 */
+    if (grid_is_tm3(win) && index == 0u
+        && win_u8(win, WIN_CURSOR_TILE_X) == 0u) {
+        grid_tm3_wpx_set(win, 0u);
+    }
+
     /* 复刻原版「读一字节、index+1」；后续分支一律设置最终值，不累加。 */
     win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(index + 1u));
 
@@ -2463,7 +2528,16 @@ int PrintNextChar_Hook(TextPrinter *win)
                          || win_u8(win, WIN_FONTNUM_REAL) == 4u)
                         ? CHS_GLYPH_ADVANCE_SMALL : CHS_GLYPH_ADVANCE_PX;
         unsigned _tok = 0u;
-        unsigned _wpx = grid_width_adv(text, index, _adv, &_tok);
+        unsigned _wpx;
+
+        /* tm3：w_px 取**真实像素游标**（每字按实际步进累加，见
+         * grid_tm3_wpx）。字符串反推会对 FD 玩家名占位符少算 16px，
+         * 使后续中文整体左移、盖掉名字 —— BUG-25 根因。 */
+        if (grid_is_tm3(win))
+            _wpx = (index == 0u && win_u8(win, WIN_CURSOR_TILE_X) == 0u)
+                 ? 0u : grid_tm3_wpx(win);
+        else
+            _wpx = grid_width_adv(text, index, _adv, &_tok);
 
         gidx = (uint16_t)(GRID_LEAD_ADJUST(p[2]) * 256u + (unsigned)p[3]);
         grid_draw_chs(win, gidx, _wpx & 7u, _wpx, _tok);
@@ -2475,7 +2549,13 @@ int PrintNextChar_Hook(TextPrinter *win)
         unsigned _padv = (win_u8(win, WIN_FONTNUM_REAL) == 2u
                           || win_u8(win, WIN_FONTNUM_REAL) == 4u)
                          ? CHS_GLYPH_ADVANCE_SMALL : CHS_GLYPH_ADVANCE_PX;
-        unsigned _pw = grid_width_adv(text, index, _padv, 0);
+        unsigned _pw;
+
+        if (grid_is_tm3(win))
+            _pw = (index == 0u && win_u8(win, WIN_CURSOR_TILE_X) == 0u)
+                ? 0u : grid_tm3_wpx(win);
+        else
+            _pw = grid_width_adv(text, index, _padv, 0);
 
         grid_draw_pcs(win, c, _pw & 7u, _pw);
     }

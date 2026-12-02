@@ -826,6 +826,44 @@ static void grid_clear_row_tail(TextPrinter *win)
     }
 }
 
+/* =====================================================================
+ * 消息框文本区清（BUG-19，2026-12-02）
+ *
+ * 机理（源码+反汇编+GDB 实测）：野外消息框走 field_message_box →
+ *   Contest_StartTextPrinter → 文本源是 gStringVar4(0x020231F0) 区。
+ *   游戏虽会对 tm3 调 Text_ClearWindow，但它清的是「原版字库 tile」那一套；
+ *   我们的 12px 字形写进本窗 arena(TB+2..TB+2+8*62) 并让 tilemap 指向 arena，
+ *   复用消息框时旧的 arena 表项不在它清算范围 → 行尾残字/缺半。
+ *   故在新串开头把本窗**文本区 4 个 tile 行**（窗口相对 rows 0..3）里指向
+ *   本窗 arena 的表项清回空白(TB+1)。只动本窗 tilemap / 本窗 arena，
+ *   其它窗口（不同 TB / 不同 tilemap）天然不受影响。
+ * ===================================================================== */
+static void grid_clear_msgbox_area(TextPrinter *win, unsigned ty0, unsigned nrows)
+{
+    const uint8_t *tpl = win_template(win);
+    uint16_t *map;
+    unsigned ty, x, blank, arena, arena_end;
+    uint16_t tb;
+
+    if (!tpl || grid_is_buffered(win))
+        return;
+    map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+    if (!map)
+        return;
+    tb = win_u16(win, WIN_TILE_BASE);
+    blank = (unsigned)tb + 1u;
+    arena = (unsigned)tb + 2u;
+    arena_end = arena + GRID_SEG_COUNT * GRID_SEG_TILES;
+    for (ty = ty0; ty < ty0 + nrows && ty < GRID_TILEMAP_W; ++ty) {
+        for (x = 0u; x < GRID_TILEMAP_W; ++x) {
+            unsigned v = grid_tilemap_entry(map, x, ty);
+
+            if (v >= arena && v < arena_end)
+                grid_tilemap_set(map, x, ty, (uint16_t)blank);
+        }
+    }
+}
+
 #ifdef GRID_DIAG
 static void diag_write(unsigned slot, const uint8_t *r)
 {
@@ -2009,6 +2047,14 @@ int PrintNextChar_Hook(TextPrinter *win)
         return 0;
     p = text + index;
     c = *p;
+
+    /* BUG-19：消息框 = 左对齐(cursorX<10) 且位于屏幕下半(ty>=15)。
+     * 左上的「取出/寄存」菜单虽也左对齐但 ty 小 → 排除；开始菜单右置(cursorX≈23) → 排除。 */
+    if (index == 0u && !grid_is_buffered(win)
+        && win_u8(win, WIN_CURSOR_X) < 10u
+        && grid_cursor_ty(win) >= 15u) {
+        grid_clear_msgbox_area(win, grid_cursor_ty(win), 4u);
+    }
 
     /* 复刻原版「读一字节、index+1」；后续分支一律设置最终值，不累加。 */
     win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(index + 1u));

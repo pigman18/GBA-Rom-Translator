@@ -148,7 +148,7 @@ LOAD out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
 LOAD out\obj/PokeNav_TrainerEye_ListRedraw_entry.o
 LOAD out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
 
-.text           0x08800000     0x2e64
+.text           0x08800000     0x2fbc
  *entry.o(.text*)
  .text          0x08800000       0x18 out\obj/text_entry.o
                 0x08800000                EngineEntry
@@ -203,158 +203,158 @@ LOAD out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
  *entry.o(.text.*)
  *fixed_string_entry.o(.text*)
  *(.text*)
- .text          0x088003b0     0x15a4 out\obj/PrintNextChar_hook.o
-                0x08800ef0                GetStringWidth
-                0x08800f3c                PrintNextChar_Hook
- .text          0x08801954      0x1d8 out\obj/MonName.o
-                0x088019b0                MonName_ForDisplay
-                0x088019d0                MonName_ReverseLookupJp
-                0x08801a4c                GetMonNickname_Hook
-                0x08801ab0                MonName_HealthboxCopy
- .text          0x08801b2c       0x24 out\obj/MapNamePopup_hook.o
-                0x08801b2c                MapNamePopup_CalcLeftPx
- .text          0x08801b50        0xc out\obj/PartyMenuDoPrintMonNickname_hook.o
-                0x08801b50                PartyName_LookupJp
- .text          0x08801b5c      0x10c out\obj/UnusedPrintMonName_hook.o
-                0x08801bac                UnusedPrintMonName_hook_C
- .text          0x08801c68      0x234 out\obj/UnusedPrintDecimalNum_hook.o
-                0x08801c68                UnusedPrintDecimalNum_hook_C
- .text          0x08801e9c       0x80 out\obj/PokedexName_hook.o
-                0x08801e9c                CreateMonName_Hook
- .text          0x08801f1c      0x560 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
-                0x08802236                SummaryScreen_PrintTrainerMemo_hook_C
- .text          0x0880247c       0x2c out\obj/SummaryScreen_PrintNicknameGender_hook.o
-                0x0880247c                SummaryScreen_NameLayoutTiles_hook_C
- .text          0x088024a8       0xc4 out\obj/DrawOptionMenuChoice_hook.o
-                0x088024a8                DrawOptionMenuChoice_hook_C
- .text          0x0880256c       0x48 out\obj/PokeNav_PrintMenuTip_hook.o
-                0x0880256c                PokeNav_PrintMenuTip_hook_C
- .text          0x088025b4      0x14c out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
-                0x08802612                PokeNav_TrainerEye_FormatListLine_hook_C
- .text          0x08802700      0x284 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
-                0x08802774                PokeNav_TrainerEye_DetailEnter_hook_C
- .text          0x08802984       0x74 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
-                0x08802984                PokeNav_TrainerEye_PrintTitle_hook_C
- .text          0x088029f8      0x208 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
-                0x088029f8                PokeNav_TrainerEye_TitleBlit_hook_C
- .text          0x08802c00        0x4 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
-                0x08802c00                PokeNav_TrainerEye_SkipListRow_hook_C
- .text          0x08802c04      0x160 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
-                0x08802c04                PokeNav_TrainerEye_ListBlank_C
+ .text          0x088003b0     0x16fc out\obj/PrintNextChar_hook.o
+                0x08801058                GetStringWidth
+                0x088010a4                PrintNextChar_Hook
+ .text          0x08801aac      0x1d8 out\obj/MonName.o
+                0x08801b08                MonName_ForDisplay
+                0x08801b28                MonName_ReverseLookupJp
+                0x08801ba4                GetMonNickname_Hook
+                0x08801c08                MonName_HealthboxCopy
+ .text          0x08801c84       0x24 out\obj/MapNamePopup_hook.o
+                0x08801c84                MapNamePopup_CalcLeftPx
+ .text          0x08801ca8        0xc out\obj/PartyMenuDoPrintMonNickname_hook.o
+                0x08801ca8                PartyName_LookupJp
+ .text          0x08801cb4      0x10c out\obj/UnusedPrintMonName_hook.o
+                0x08801d04                UnusedPrintMonName_hook_C
+ .text          0x08801dc0      0x234 out\obj/UnusedPrintDecimalNum_hook.o
+                0x08801dc0                UnusedPrintDecimalNum_hook_C
+ .text          0x08801ff4       0x80 out\obj/PokedexName_hook.o
+                0x08801ff4                CreateMonName_Hook
+ .text          0x08802074      0x560 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
+                0x0880238e                SummaryScreen_PrintTrainerMemo_hook_C
+ .text          0x088025d4       0x2c out\obj/SummaryScreen_PrintNicknameGender_hook.o
+                0x088025d4                SummaryScreen_NameLayoutTiles_hook_C
+ .text          0x08802600       0xc4 out\obj/DrawOptionMenuChoice_hook.o
+                0x08802600                DrawOptionMenuChoice_hook_C
+ .text          0x088026c4       0x48 out\obj/PokeNav_PrintMenuTip_hook.o
+                0x088026c4                PokeNav_PrintMenuTip_hook_C
+ .text          0x0880270c      0x14c out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
+                0x0880276a                PokeNav_TrainerEye_FormatListLine_hook_C
+ .text          0x08802858      0x284 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
+                0x088028cc                PokeNav_TrainerEye_DetailEnter_hook_C
+ .text          0x08802adc       0x74 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
+                0x08802adc                PokeNav_TrainerEye_PrintTitle_hook_C
+ .text          0x08802b50      0x208 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
+                0x08802b50                PokeNav_TrainerEye_TitleBlit_hook_C
+ .text          0x08802d58        0x4 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
+                0x08802d58                PokeNav_TrainerEye_SkipListRow_hook_C
+ .text          0x08802d5c      0x160 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
+                0x08802d5c                PokeNav_TrainerEye_ListBlank_C
  *(.rodata*)
- .rodata        0x08802d64       0x9c out\obj/PrintNextChar_hook.o
- .rodata        0x08802e00        0xd out\obj/UnusedPrintMonName_hook.o
- *fill*         0x08802e0d        0x3 
- .rodata        0x08802e10       0x45 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
- *fill*         0x08802e55        0x3 
- .rodata        0x08802e58        0xc out\obj/PokeNav_PrintMenuTip_hook.o
+ .rodata        0x08802ebc       0x9c out\obj/PrintNextChar_hook.o
+ .rodata        0x08802f58        0xd out\obj/UnusedPrintMonName_hook.o
+ *fill*         0x08802f65        0x3 
+ .rodata        0x08802f68       0x45 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
+ *fill*         0x08802fad        0x3 
+ .rodata        0x08802fb0        0xc out\obj/PokeNav_PrintMenuTip_hook.o
  *(.rodata.*)
-                0x08802e64                        . = ALIGN (0x4)
+                0x08802fbc                        . = ALIGN (0x4)
 
-.data           0x08802e64        0x0
- .data          0x08802e64        0x0 out\obj/text_entry.o
- .data          0x08802e64        0x0 out\obj/PrintNextChar_hook.o
- .data          0x08802e64        0x0 out\obj/MonName.o
- .data          0x08802e64        0x0 out\obj/MapNamePopup_entry.o
- .data          0x08802e64        0x0 out\obj/MapNamePopup_hook.o
- .data          0x08802e64        0x0 out\obj/NickSlot_entry.o
- .data          0x08802e64        0x0 out\obj/NickFullName_entry.o
- .data          0x08802e64        0x0 out\obj/NickCopy_entry.o
- .data          0x08802e64        0x0 out\obj/NickBattleMsg_entry.o
- .data          0x08802e64        0x0 out\obj/NickBuf7_entry.o
- .data          0x08802e64        0x0 out\obj/StrEndUnlim_entry.o
- .data          0x08802e64        0x0 out\obj/EggNameCopy_entry.o
- .data          0x08802e64        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
- .data          0x08802e64        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
- .data          0x08802e64        0x0 out\obj/UnusedPrintMonName_entry.o
- .data          0x08802e64        0x0 out\obj/UnusedPrintMonName_hook.o
- .data          0x08802e64        0x0 out\obj/UnusedPrintDecimalNum_entry.o
- .data          0x08802e64        0x0 out\obj/UnusedPrintDecimalNum_hook.o
- .data          0x08802e64        0x0 out\obj/PokedexName_hook.o
- .data          0x08802e64        0x0 out\obj/SummaryScreen_PrintTrainerMemo_entry.o
- .data          0x08802e64        0x0 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
- .data          0x08802e64        0x0 out\obj/SummaryScreen_PrintNicknameGender_entry.o
- .data          0x08802e64        0x0 out\obj/SummaryScreen_PrintNicknameGender_hook.o
- .data          0x08802e64        0x0 out\obj/DrawOptionMenuChoice_entry.o
- .data          0x08802e64        0x0 out\obj/DrawOptionMenuChoice_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_PrintMenuTip_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_PrintMenuTip_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitleSprite_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_entry.o
- .data          0x08802e64        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
+.data           0x08802fbc        0x0
+ .data          0x08802fbc        0x0 out\obj/text_entry.o
+ .data          0x08802fbc        0x0 out\obj/PrintNextChar_hook.o
+ .data          0x08802fbc        0x0 out\obj/MonName.o
+ .data          0x08802fbc        0x0 out\obj/MapNamePopup_entry.o
+ .data          0x08802fbc        0x0 out\obj/MapNamePopup_hook.o
+ .data          0x08802fbc        0x0 out\obj/NickSlot_entry.o
+ .data          0x08802fbc        0x0 out\obj/NickFullName_entry.o
+ .data          0x08802fbc        0x0 out\obj/NickCopy_entry.o
+ .data          0x08802fbc        0x0 out\obj/NickBattleMsg_entry.o
+ .data          0x08802fbc        0x0 out\obj/NickBuf7_entry.o
+ .data          0x08802fbc        0x0 out\obj/StrEndUnlim_entry.o
+ .data          0x08802fbc        0x0 out\obj/EggNameCopy_entry.o
+ .data          0x08802fbc        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
+ .data          0x08802fbc        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
+ .data          0x08802fbc        0x0 out\obj/UnusedPrintMonName_entry.o
+ .data          0x08802fbc        0x0 out\obj/UnusedPrintMonName_hook.o
+ .data          0x08802fbc        0x0 out\obj/UnusedPrintDecimalNum_entry.o
+ .data          0x08802fbc        0x0 out\obj/UnusedPrintDecimalNum_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokedexName_hook.o
+ .data          0x08802fbc        0x0 out\obj/SummaryScreen_PrintTrainerMemo_entry.o
+ .data          0x08802fbc        0x0 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
+ .data          0x08802fbc        0x0 out\obj/SummaryScreen_PrintNicknameGender_entry.o
+ .data          0x08802fbc        0x0 out\obj/SummaryScreen_PrintNicknameGender_hook.o
+ .data          0x08802fbc        0x0 out\obj/DrawOptionMenuChoice_entry.o
+ .data          0x08802fbc        0x0 out\obj/DrawOptionMenuChoice_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_PrintMenuTip_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_PrintMenuTip_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitleSprite_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_entry.o
+ .data          0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
 
-.igot.plt       0x08802e64        0x0
- .igot.plt      0x08802e64        0x0 out\obj/text_entry.o
+.igot.plt       0x08802fbc        0x0
+ .igot.plt      0x08802fbc        0x0 out\obj/text_entry.o
 
-.glue_7         0x08802e64        0x0
- .glue_7        0x08802e64        0x0 linker stubs
+.glue_7         0x08802fbc        0x0
+ .glue_7        0x08802fbc        0x0 linker stubs
 
-.glue_7t        0x08802e64        0x0
- .glue_7t       0x08802e64        0x0 linker stubs
+.glue_7t        0x08802fbc        0x0
+ .glue_7t       0x08802fbc        0x0 linker stubs
 
-.vfp11_veneer   0x08802e64        0x0
- .vfp11_veneer  0x08802e64        0x0 linker stubs
+.vfp11_veneer   0x08802fbc        0x0
+ .vfp11_veneer  0x08802fbc        0x0 linker stubs
 
-.v4_bx          0x08802e64        0x0
- .v4_bx         0x08802e64        0x0 linker stubs
+.v4_bx          0x08802fbc        0x0
+ .v4_bx         0x08802fbc        0x0 linker stubs
 
-.iplt           0x08802e64        0x0
- .iplt          0x08802e64        0x0 out\obj/text_entry.o
+.iplt           0x08802fbc        0x0
+ .iplt          0x08802fbc        0x0 out\obj/text_entry.o
 
-.rel.dyn        0x08802e64        0x0
- .rel.iplt      0x08802e64        0x0 out\obj/text_entry.o
+.rel.dyn        0x08802fbc        0x0
+ .rel.iplt      0x08802fbc        0x0 out\obj/text_entry.o
 
-.bss            0x08802e64        0x0
- .bss           0x08802e64        0x0 out\obj/text_entry.o
- .bss           0x08802e64        0x0 out\obj/PrintNextChar_hook.o
- .bss           0x08802e64        0x0 out\obj/MonName.o
- .bss           0x08802e64        0x0 out\obj/MapNamePopup_entry.o
- .bss           0x08802e64        0x0 out\obj/MapNamePopup_hook.o
- .bss           0x08802e64        0x0 out\obj/NickSlot_entry.o
- .bss           0x08802e64        0x0 out\obj/NickFullName_entry.o
- .bss           0x08802e64        0x0 out\obj/NickCopy_entry.o
- .bss           0x08802e64        0x0 out\obj/NickBattleMsg_entry.o
- .bss           0x08802e64        0x0 out\obj/NickBuf7_entry.o
- .bss           0x08802e64        0x0 out\obj/StrEndUnlim_entry.o
- .bss           0x08802e64        0x0 out\obj/EggNameCopy_entry.o
- .bss           0x08802e64        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
- .bss           0x08802e64        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
- .bss           0x08802e64        0x0 out\obj/UnusedPrintMonName_entry.o
- .bss           0x08802e64        0x0 out\obj/UnusedPrintMonName_hook.o
- .bss           0x08802e64        0x0 out\obj/UnusedPrintDecimalNum_entry.o
- .bss           0x08802e64        0x0 out\obj/UnusedPrintDecimalNum_hook.o
- .bss           0x08802e64        0x0 out\obj/PokedexName_hook.o
- .bss           0x08802e64        0x0 out\obj/SummaryScreen_PrintTrainerMemo_entry.o
- .bss           0x08802e64        0x0 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
- .bss           0x08802e64        0x0 out\obj/SummaryScreen_PrintNicknameGender_entry.o
- .bss           0x08802e64        0x0 out\obj/SummaryScreen_PrintNicknameGender_hook.o
- .bss           0x08802e64        0x0 out\obj/DrawOptionMenuChoice_entry.o
- .bss           0x08802e64        0x0 out\obj/DrawOptionMenuChoice_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_PrintMenuTip_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_PrintMenuTip_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_PrintTitleSprite_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_entry.o
- .bss           0x08802e64        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
+.bss            0x08802fbc        0x0
+ .bss           0x08802fbc        0x0 out\obj/text_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PrintNextChar_hook.o
+ .bss           0x08802fbc        0x0 out\obj/MonName.o
+ .bss           0x08802fbc        0x0 out\obj/MapNamePopup_entry.o
+ .bss           0x08802fbc        0x0 out\obj/MapNamePopup_hook.o
+ .bss           0x08802fbc        0x0 out\obj/NickSlot_entry.o
+ .bss           0x08802fbc        0x0 out\obj/NickFullName_entry.o
+ .bss           0x08802fbc        0x0 out\obj/NickCopy_entry.o
+ .bss           0x08802fbc        0x0 out\obj/NickBattleMsg_entry.o
+ .bss           0x08802fbc        0x0 out\obj/NickBuf7_entry.o
+ .bss           0x08802fbc        0x0 out\obj/StrEndUnlim_entry.o
+ .bss           0x08802fbc        0x0 out\obj/EggNameCopy_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
+ .bss           0x08802fbc        0x0 out\obj/UnusedPrintMonName_entry.o
+ .bss           0x08802fbc        0x0 out\obj/UnusedPrintMonName_hook.o
+ .bss           0x08802fbc        0x0 out\obj/UnusedPrintDecimalNum_entry.o
+ .bss           0x08802fbc        0x0 out\obj/UnusedPrintDecimalNum_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokedexName_hook.o
+ .bss           0x08802fbc        0x0 out\obj/SummaryScreen_PrintTrainerMemo_entry.o
+ .bss           0x08802fbc        0x0 out\obj/SummaryScreen_PrintTrainerMemo_hook.o
+ .bss           0x08802fbc        0x0 out\obj/SummaryScreen_PrintNicknameGender_entry.o
+ .bss           0x08802fbc        0x0 out\obj/SummaryScreen_PrintNicknameGender_hook.o
+ .bss           0x08802fbc        0x0 out\obj/DrawOptionMenuChoice_entry.o
+ .bss           0x08802fbc        0x0 out\obj/DrawOptionMenuChoice_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_PrintMenuTip_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_PrintMenuTip_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_FormatListLine_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_DetailEnter_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitle_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_TitleBlit_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_PrintTitleSprite_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_SkipListRow_hook.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_entry.o
+ .bss           0x08802fbc        0x0 out\obj/PokeNav_TrainerEye_ListRedraw_hook.o
 
 /DISCARD/
  *(.comment)

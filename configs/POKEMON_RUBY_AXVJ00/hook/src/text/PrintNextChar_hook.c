@@ -483,6 +483,59 @@ static uint16_t grid_tile_find_free(TextPrinter *win, unsigned col,
     return 0xFFFFu;
 }
 
+/* ★ BUG-23（2026-12-02 实测定案）：给 12px 撞车找一个「货真价实可用」的
+ * 备用对。
+ *
+ * 为什么不能直接用 grid_tile_find_free：它用 grid_tile_is_other_col_natural
+ * 过滤掉**整个** tile 区内的每一对（每一对都是某个 (band,col) 的本征槽），
+ * 只放行「本格自己」的那一对 —— 而我们正是要避开本征对，于是它永远返回
+ * 0xFFFF。DIAG 实测证据（`-DGRID_DIAG` 构建 + pc_storage 20261202T205223
+ * 帧 050）：PC 菜单 4 个汉字连发 4 条 `diag_ctrl(6, alt=0xFFFF)`，
+ * 随后 `diag_store` 仍旧写 0x000D/0x000F/0x0013/0x0015（本征对），
+ * 提示第 2 行就是这么被盖成「甘美的电脑??」。
+ *
+ * 这里的判据只看「**现在有没有别的格引用**」（used 位图），不看公式归属：
+ *   · 列不变、只换 band ⇒ 屏幕位置由 tilemap 表项决定，画面不动；
+ *   · 12px 要 4 个 tile（t0/t0+1 上片 + t0+2/t0+3 尾片）全空闲；
+ *   · 优先 VRAM 空白（不毁预载图形），没有再退回任意空闲对。 */
+static int grid_tiles_free(const uint32_t *used, unsigned n, unsigned span)
+{
+    unsigned i;
+
+    for (i = 0u; i <= span; ++i) {
+        unsigned t = n + i;
+
+        if (t >= GRID_TILE_LIMIT || t >= GRID_TILE_BITS)
+            return 0;
+        if (used[t >> 5] & (1u << (t & 31u)))
+            return 0;
+    }
+    return 1;
+}
+
+static uint16_t grid_tile_alt_pair(TextPrinter *win, uint16_t nat,
+                                   unsigned ncols, const uint32_t *used)
+{
+    uint16_t tb = win_u16(win, WIN_TILE_BASE);
+    uint32_t base = grid_tile_base(win);
+    unsigned span = 2u * (ncols - 1u) + 1u;   /* 12px: 需要 nat..nat+3 */
+    unsigned pass;
+    unsigned n;
+
+    for (pass = 0u; pass < 2u; ++pass) {
+        for (n = (unsigned)tb + 2u; n + span < GRID_TILE_LIMIT; n += 2u) {
+            if (n == nat)
+                continue;                     /* 本征对本身不要 */
+            if (!grid_tiles_free(used, n, span))
+                continue;
+            if (pass == 0u && !grid_tile_vram_blank(base, n))
+                continue;
+            return (uint16_t)n;
+        }
+    }
+    return 0xFFFFu;
+}
+
 /* 解析本字真正要写的 tile。ncols>1（12px 跨列、phase=4 共享列）不迁移：
    共享列左 4px 属于前一个字，换 tile 会把它丢掉。Small 字库步进 8px，
    phase 恒为 0，所以队伍/战斗等 Small 窗口全部走得到规避。 */
@@ -1114,8 +1167,9 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
     uint16_t t0;
     uint32_t used[GRID_TILE_BITS / 32u];
     int bag = grid_is_bag_list(win);
-    int dialogue = (grid_cursor_ty(win) >= 14u
-                    && win_u8(win, WIN_CURSOR_X) < 20u);
+    /* 2026-12-02 BUG-23 起，撞车迁址不再按「是否对话窗」分流：
+     * 只要自然对被别的格子引用，一律迁址（bag 溢出行仍单独拦截）。
+     * 旧的 dialogue 判据保留在 diag_emit 里做记录用。 */
 
     if (!t->buffered) {
         /* === textMode 0：直写 TB+TILE_OFFSET，完全绕开网格与冲突规避 ===
@@ -1163,25 +1217,64 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
             return;                                   /* 保护 UI 图标，宁可不显示 */
         }
-        if (ncols > 1u
-            && !grid_cell_points_to(win, t->col, t0)
-            && grid_tile_taken(win, t->col, t0, used)) {
+        /* ★ BUG-23（2026-12-02 VRAM 实测定案）：判「撞车」不再用
+         * `!grid_cell_points_to(...)` 短路。
+         *
+         * 旧短路假设「本格 tilemap 已指向 t0 ⇒ 这对 tile 是上次自己写的，
+         * 可以原地重用」。这个假设在 row&7 别名下不成立：
+         *   pc_storage 20261202T204546_118372 帧 050 实测 tilemap
+         *   （0x0600F800，两窗共用模板 0x081BB46C、TB=1）：
+         *     y01 x4 = 0x00B（PC 菜单第 1 项「真…」的 up 片）
+         *     y17 x4 = 0x00B（提示第 2 行「进…」的 up 片）
+         *   同一 tile 被**两行**同时引用；消息框第 2 行 row=(15+2)>>1=8
+         *   ⇒ band=0，与菜单 row=0 的 band 相同。菜单后画时自家格
+         *   （y01）也指向 0x00B ⇒ 短路成立 ⇒ 直接写本征 ⇒ 把提示第 2 行
+         *   的字模踩成菜单字模（屏上「甘美的电脑??」）。
+         *
+         * 正确判据：只要这对 tile 还被**别的格**（排除本格上下两行）
+         * 引用，就迁址 —— 自家格指向它只是「上次写过」，不等于「独占」。 */
+        if (ncols > 1u && grid_tile_taken(win, t->col, t0, used)) {
             if (bag) {
                 diag_ctrl(6u, (uint32_t)t0, 1u);   /* BUG-11：bag 分支拦截 */
                 win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
                 return;
             }
-            if (dialogue) {
+            /* ★ BUG-23（2026-12-02 实测）：非对话窗同样必须迁址。
+             *
+             * 证据（DIAG 构建 + pc_storage 场景 20261202T204015_284479 帧 050
+             * 的 RAM 快照）：
+             *   消息框提示第 2 行 cursorY=15/cursorTileY=2 ⇒ row=(15+2)>>1=8
+             *   ⇒ band=0 ⇒ 自然对 t0 = 0x0B/0x0D/0x11/0x13/0x17/0x19；
+             *   PC 菜单第 1 项 row=0 ⇒ band=0 ⇒ 自然对**完全相同**（同一个
+             *   模板 0x081BB46C、同一张 tilemap）。菜单在提示之后打印，
+             *   旧代码在非对话分支「写本征」把 t0 直接覆盖 ⇒ 提示第 2 行
+             *   「进行通信呢?」变成选项字模碎片（屏上「甘美的电脑??」）。
+             *
+             * 12px 的 phase=4 共享列不会因此丢墨：grid_load 已按 tilemap
+             * 实指把上一字的右缘挑回来（见 grid_load 注释「上一字可能已迁离
+             * 本征，读 tilemap 实指」），所以 ncols>1 迁址是既有能力，
+             * 不是新引入的假设。
+             *
+             * bag 列表仍在上面单独拦截（那是「溢出行」场景，与撞车不同）。 */
+            {
                 uint16_t alt = grid_tile_find_free(win, t->col, used);
                 diag_ctrl(6u, (uint32_t)alt, 2u);  /* BUG-11：记录 alt */
                 if (alt != 0xFFFFu
                     && (unsigned)alt + 2u * (ncols - 1u) + 2u
                        <= GRID_TILE_LIMIT)
                     t0 = alt;
-            } else {
-                diag_ctrl(6u, (uint32_t)t0, 3u);   /* BUG-11：非对话，写本征 */
+                else {
+                    /* find_free 只放行本征对（见 grid_tile_alt_pair 注释，
+                     * 实测必返回 0xFFFF），必须换这条退路。 */
+                    alt = grid_tile_alt_pair(win, (uint16_t)grid_tile(win, t->col),
+                                             ncols, used);
+                    diag_ctrl(6u, (uint32_t)alt, 4u);  /* 记录 alt_pair */
+                    if (alt != 0xFFFFu
+                        && (unsigned)alt + 2u * (ncols - 1u) + 2u
+                           <= GRID_TILE_LIMIT)
+                        t0 = alt;
+                }
             }
-            /* 非对话：写本征 */
         }
         diag_store(t0, p0);
         grid_pair_store(p0, t->base + 32u * t0);
@@ -1983,6 +2076,33 @@ static void grid_down_arrow(TextPrinter *win)
     ((axv_win_fn)(ADDR_DRAW_INITIAL_DOWN_ARROW_BODY | 1u))(win);
 }
 
+/* BUG-22（2026-12-02 用户点名的「全局性」缺陷）：页末字右半被 ♥ 压掉。
+ *
+ * 反汇编依据（日版 origin）：页标 ♥ = DrawDownArrow @0x08003DAC，tm3 走
+ * Text_GetWindowTilemapEntry(tile_x = CURSOR_X + CURSOR_TILE_X + 2 + TILE_OFFSET)，
+ * 也就是**按 tile 落点**、不认像素。汉字 12px = 1.5 个 8px tile：
+ * 页末行排奇数个汉字时光标停在下半 tile（相位 4），末字右半 4px 与 ♥
+ * 落在同一 tile —— ♥ 从该 tile 左缘起画，把那 4px 盖掉（实测「中」「分」
+ * 都只剩左半）。全量审计：911 条译文的页末行落在半 tile。
+ *
+ * 修法（只动落点、不动字形/协议）：画 ♥ 前若该行相位非 0，把
+ * CURSOR_TILE_X 临时 +1（♥ 右移 1 tile = 8px），画完立刻还原，
+ * 文本流后续推进与翻页判定完全不受影响。相位为 0 时行为与 origin 一致。 */
+static void grid_page_arrow(TextPrinter *win, uint16_t index)
+{
+    const uint8_t *text = (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
+
+    if (text != 0 && grid_phase_for(win, text, index) != 0u) {
+        /* 必须**留住**这次 +1，不能画完还原：♥ 的闪烁动画每帧都会
+         * 用 CURSOR_X+CURSOR_TILE_X 重算落点（实测还原后会左右各画一颗
+         * ♥，帧 023 出双心）。光标在翻页时由引擎复位到下一屏首格，
+         * 这里多留的 1 tile 只作用到本页末尾。 */
+        win_set_u8(win, WIN_CURSOR_TILE_X,
+                   (uint8_t)(win_u8(win, WIN_CURSOR_TILE_X) + 1u));
+    }
+    grid_down_arrow(win);
+}
+
 static int grid_ext_ctrl(TextPrinter *win, const uint8_t *text, uint16_t next)
 {
     uint8_t type = text[next];
@@ -2072,11 +2192,11 @@ static int grid_control(TextPrinter *win, uint8_t c, uint16_t next)
 {
     switch (c) {
     case 0xFA:
-        grid_down_arrow(win);
+        grid_page_arrow(win, (uint16_t)(next - 1u));
         win_set_u16(win, WIN_STATE, AXV_STATE_WAIT_SCROLL);
         return 2;
     case 0xFB:
-        grid_down_arrow(win);
+        grid_page_arrow(win, (uint16_t)(next - 1u));
         win_set_u16(win, WIN_STATE, AXV_STATE_WAIT_CLEAR);
         return 2;
     case 0xFC: {

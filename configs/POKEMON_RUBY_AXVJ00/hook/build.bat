@@ -99,7 +99,7 @@ echo === Compiling pokedex\UnusedPrintDecimalNum_hook.c ===
 %CC% %CFLAGS% %POKEDEX%\UnusedPrintDecimalNum_hook.c -o %BUILD%\UnusedPrintDecimalNum_hook.o
 if errorlevel 1 exit /b 1
 
-echo === Compiling pokedex\PokedexName_hook.c (list name -> CN) ===
+echo === Compiling pokedex\PokedexName_hook.c (list name to CN) ===
 %CC% %CFLAGS% %POKEDEX%\PokedexName_hook.c -o %BUILD%\PokedexName_hook.o
 if errorlevel 1 exit /b 1
 

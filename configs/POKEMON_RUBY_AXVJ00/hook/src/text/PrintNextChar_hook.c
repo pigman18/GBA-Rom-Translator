@@ -867,12 +867,97 @@ static void grid_fill_blank_cell(TextPrinter *win)
  *     · 背包列表 col20 起就是空白 tile 1 → 立刻停，列表不被误削
  *       （第二版「从光标清到表宽」曾把滚动帧削掉 822 px）。
  * ===================================================================== */
-static void grid_clear_row_tail(TextPrinter *win)
+/* ---------------------------------------------------------------------
+ * tm3 线性落址的行内表项范围（2026-12-02，BUG-24）
+ *
+ * 原版 0x080034A8：tile = TB + 2 + col + 30 * row。
+ * 所以**第 row 行**的表项只会落在 [TB+2+30*row, TB+2+30*row+30)，
+ * 且随行号平移。旧清尾代码沿用 band 时代的固定区间 [TB+2, TB+2+8*62)，
+ * 行号稍大就越界 → 「判停」立刻 break、「判清」跳过下半片。
+ * 实测（pc_storage 20261202T224832 帧 117）：row15 上半片被清成 002、
+ * row16 下半片 1F6..1FA 留在 498 之外 → 屏幕上剩半截假名。
+ * ------------------------------------------------------------------- */
+static int grid_tm3_row_bounds(TextPrinter *win, unsigned row,
+                               unsigned *lo, unsigned *hi)
+{
+    uint16_t tb = win_u16(win, WIN_TILE_BASE);
+    unsigned base = (unsigned)tb + 2u + GRID_TM3_ROW_STRIDE * row;
+
+    if (base + GRID_TM3_ROW_STRIDE > GRID_TM3_TILE_LIMIT)
+        return 0;
+    *lo = base;
+    *hi = base + GRID_TM3_ROW_STRIDE;
+    return 1;
+}
+
+/* 清 [row0,row1] 每一行里、指向本行线性段的表项；其他 tile（框体/图标/
+ * 空白）一律不动。start_col 是「本行最后一个字之后的第一列」。 */
+static void grid_clear_rows_tm3(TextPrinter *win, unsigned row0, unsigned row1,
+                                unsigned start_col)
+{
+    const uint8_t *tpl = win_template(win);
+    uint16_t *map;
+    uint16_t blank;
+    unsigned r, x, lo, hi;
+
+    if (!tpl || grid_is_buffered(win))
+        return;
+    map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+    if (!map)
+        return;
+    blank = (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u);
+    for (r = row0; r <= row1 && r < GRID_TILEMAP_W; ++r) {
+        if (!grid_tm3_row_bounds(win, r, &lo, &hi))
+            continue;
+        for (x = start_col; x < GRID_TILEMAP_W; ++x) {
+            unsigned v = grid_tilemap_entry(map, x, r);
+
+            if (v >= lo && v < hi)
+                grid_tilemap_set(map, x, r, blank);
+        }
+    }
+}
+
+static int grid_row_has_tm3(const uint16_t *map, unsigned r, TextPrinter *win)
+{
+    unsigned x, lo, hi;
+
+    if (!grid_tm3_row_bounds(win, r, &lo, &hi))
+        return 0;
+    for (x = 0u; x < GRID_TILEMAP_W; ++x) {
+        unsigned v = grid_tilemap_entry(map, x, r);
+
+        if (v >= lo && v < hi)
+            return 1;
+    }
+    return 0;
+}
+
+static void grid_clear_row_tail(TextPrinter *win, uint16_t ctrl_index)
 {
     const uint8_t *tpl = win_template(win);
     uint16_t *map;
     unsigned ty, x, blank, arena, arena_end, start;
     uint16_t tb;
+
+    /* tm3：线性落址，按行范围清，且起点由**真实已打印像素**决定。
+     * 起点 = curX + ceil(w_px/8)：12px 字占 1.5 列，必须从「最后一笔
+     * 墨迹之后的第一列」开始，不能用光标 +1（实测会把 12px 字的右半
+     * 削掉，见 BUG-24）。 */
+    if (grid_is_tm3(win)) {
+        const uint8_t *text =
+            (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
+        uint8_t fn = win_u8(win, WIN_FONTNUM_REAL);
+        unsigned adv = (fn == 2u || fn == 4u) ? CHS_GLYPH_ADVANCE_SMALL
+                                             : CHS_GLYPH_ADVANCE_PX;
+        unsigned wpx = text ? grid_width_adv(text, ctrl_index, adv, 0) : 0u;
+        unsigned start = (unsigned)win_u8(win, WIN_CURSOR_X)
+                       + ((wpx + 7u) >> 3);
+
+        ty = grid_cursor_ty(win);
+        grid_clear_rows_tm3(win, ty, ty + 1u, start);
+        return;
+    }
 
     if (!tpl || grid_is_buffered(win))
         return;
@@ -933,6 +1018,13 @@ static void grid_clear_msgbox_area(TextPrinter *win, unsigned ty0, unsigned nrow
     uint16_t *map;
     unsigned ty, x, blank, arena, arena_end;
     uint16_t tb;
+
+    /* tm3：按「每一行自己的线性段」清。旧固定区间在 row>=14 时下半片
+     * 落到 498 之外，清不到 → 半截假名残留（BUG-24 实测）。 */
+    if (grid_is_tm3(win)) {
+        grid_clear_rows_tm3(win, ty0, ty0 + nrows - 1u, 0u);
+        return;
+    }
 
     if (!tpl || grid_is_buffered(win))
         return;
@@ -999,6 +1091,25 @@ static void grid_clear_page_start(TextPrinter *win)
     uint16_t *map;
     unsigned ty, r, i, x, blank, arena, arena_end;
     uint16_t tb;
+
+    /* tm3：判据改为「上面 3 行里有没有本行线性段的表项」，清也按行范围清。 */
+    if (grid_is_tm3(win)) {
+        if (!tpl)
+            return;
+        map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+        if (!map)
+            return;
+        ty = grid_cursor_ty(win);
+        for (i = 1u; i <= 3u; ++i) {
+            if (ty < i)
+                break;
+            r = ty - i;
+            if (grid_row_has_tm3(map, r, win))
+                return;
+        }
+        grid_clear_rows_tm3(win, ty, ty + 3u, 0u);
+        return;
+    }
 
     if (!tpl || grid_is_buffered(win))
         return;
@@ -1309,7 +1420,13 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
                 UpdateTilemap_PreserveCursorX(win, (uint16_t)(t3 + 1u),
                     (uint16_t)(t3 + 1u + GRID_TM3_ROW_STRIDE));
             }
-            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
+            /* ★ 游标必须落在「墨迹之后的第一个整列」= c0 + ncols。
+             *   旧值 t->rel + delta = c0 + ((phase+adv)>>3)，对 12px 字
+             *   恒为 +1 列，而字实际吃掉 2 列 ⇒ 引擎随后自己画的 ♥ 翻页
+             *   标记（0xFB → DrawDownArrow）落在 c0+1，把最后一个字的
+             *   右半盖掉（实测「分♥」只剩半个分）。ncols 由
+             *   ceil((phase+ink)/8) 得出，正好是最后一笔墨迹之后的列。 */
+            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(c0 + ncols));
             return;
         }
 
@@ -2280,7 +2397,7 @@ static int grid_control(TextPrinter *win, uint8_t c, uint16_t next)
          *   每项都以 0xFF 结束且光标已回到行首，在 0xFF 清会把整行菜单
          *   抹掉（2026-11-23 实测：开始菜单 8 项全消失）。带 0xFE 的
          *   多行文本才是本函数要处理的场景。 */
-        grid_clear_row_tail(win);
+        grid_clear_row_tail(win, (uint16_t)(next - 1u));
         win_set_u16(win, WIN_STATE, AXV_STATE_NEWLINE);
         return 2;
     case 0xFF:

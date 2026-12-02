@@ -37,6 +37,10 @@ echo === Compiling common\MonName.c (unified species-name display) ===
 %CC% %CFLAGS% %SRC_ROOT%\common\MonName.c -o %BUILD%\MonName.o
 if errorlevel 1 exit /b 1
 
+echo === Compiling common\TrainerName.c (unified preset-name display) ===
+%CC% %CFLAGS% %SRC_ROOT%\common\TrainerName.c -o %BUILD%\TrainerName.o
+if errorlevel 1 exit /b 1
+
 
 rem 2026-11-11: paging scheme (page table / PHYS pool / column pool) retired entirely.
 rem Runtime logic all lives in PrintNextChar_hook.c + include/text_grid.h:
@@ -195,6 +199,7 @@ echo === Linking game.elf ===
   %BUILD%/text_entry.o ^
   %BUILD%/PrintNextChar_hook.o ^
   %BUILD%/MonName.o ^
+  %BUILD%/TrainerName.o ^
   %BUILD%/MapNamePopup_entry.o ^
   %BUILD%/MapNamePopup_hook.o ^
   %BUILD%/NickSlot_entry.o %BUILD%/NickFullName_entry.o %BUILD%/NickCopy_entry.o %BUILD%/NickBattleMsg_entry.o %BUILD%/NickBuf7_entry.o %BUILD%/StrEndUnlim_entry.o %BUILD%/EggNameCopy_entry.o ^

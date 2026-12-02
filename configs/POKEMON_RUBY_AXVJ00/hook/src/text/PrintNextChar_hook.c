@@ -2482,6 +2482,29 @@ int PrintNextChar_Hook(TextPrinter *win)
     text  = (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
     if (!text)
         return 0;
+    /* 预设名显示层（2026-12-03 定案）：原表/指针保持日文，列表屏直接打印
+     * 原区日文串时，index==0 换成 pin 区中文串（0x09FE0000 起）。
+     * 只认已登记的表项地址，其余串与其余预设名仍走原有 relocate 通路；
+     * 写档不经过本函数，SaveBlock2 永远保存日文。 */
+    if (index == 0u) {
+        extern const uint8_t *TrainerName_ForDisplayAddr(const uint8_t *);
+        extern const uint8_t *TrainerName_ForDisplayText(const uint8_t *);
+        extern int TrainerName_RewriteInPlace(uint8_t *);
+        const uint8_t *mapped = TrainerName_ForDisplayAddr(text);
+        if (!mapped)
+            /* 整段就是一个日文名（分段打印的名字段，可能在 IWRAM 栈）：
+             * 只换指针，不动原缓冲。 */
+            mapped = TrainerName_ForDisplayText(text);
+        if (!mapped)
+            /* 名字夹在串中间：仅 EWRAM 的串原地改写（IWRAM 栈不碰）。 */
+            TrainerName_RewriteInPlace((uint8_t *)(uintptr_t)text);
+        if (mapped) {
+            /* 必须写回 WIN_TEXT_PTR：后续码位的 index 仍按原串累加，
+             * 只换临时指针的话第二个字（index=4）会又读回原日文串 → 只剩首字。 */
+            win_set_u32(win, WIN_TEXT_PTR, (uint32_t)(uintptr_t)mapped);
+            text = mapped;
+        }
+    }
     p = text + index;
     c = *p;
 

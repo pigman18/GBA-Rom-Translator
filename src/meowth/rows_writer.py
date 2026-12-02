@@ -172,6 +172,29 @@ def apply_rows(
     for row in plan.get("redirects") or []:
         try:
             body = bytes.fromhex(str(row.get("body_hex") or "").replace(" ", ""))
+            # pin：固定区写入（不动原区、不改指针，只落译文到指定新区）
+            if row.get("kind") == "pin":
+                at = _off(row["at"])
+                stride = int(row.get("stride") or 0)
+                if not body or stride <= 0 or at < 0:
+                    stats["errors"] += 1
+                    continue
+                if at + stride > len(rom):
+                    # armips 产出的 ROM 可能还没 align 到 32MB；pin 区在尾部安全区，
+                    # 按需补齐（0xFF，与最终 align 一致），不做整段重建。
+                    rom.extend(b"\xFF" * (at + stride + 0x1000 - len(rom)))
+                if len(body) > stride:
+                    stats["errors"] += 1
+                    continue
+                slot = rom[at:at + stride]
+                # armips 扩 ROM 用 0x00 填充，最终才 align 成 FF；两者都算空闲。
+                if any(b not in (0x00, 0xFF) for b in slot):
+                    stats["errors"] += 1
+                    continue
+                rom[at:at + stride] = b"\xFF" * stride
+                rom[at:at + len(body)] = body
+                stats["pinned"] = stats.get("pinned", 0) + 1
+                continue
             # 第③类 A：整块搬迁（块头有指针，块内串没有）。
             # body 是已经拼好的连续串流，**不能**做 FF 修剪/尾部填充 ——
             # 那会把块内第二条及以后的串吃掉。

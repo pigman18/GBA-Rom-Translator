@@ -1594,6 +1594,36 @@ def build_write_plan(
             skip.append({"id": eid, "module": module, "reason": "encode_failed"})
             continue
 
+        # --- pin：固定区写入（原表/原指针保持日文，译文只落到指定新区）---
+        #   模块 ``write.pin: {base, stride}`` + 条目 ``pin_index``。
+        #   本分支不改任何指针/字面量站点，由自家 hook 直接读固定区。
+        pin = (mod.get("write") or {}).get("pin") if isinstance(mod, dict) else None
+        if isinstance(pin, dict) and pin.get("base"):
+            try:
+                idx = int(entry.get("pin_index", -1))
+                stride = int(pin.get("stride") or 16)
+                base_off = _off(str(pin["base"]))
+                if base_off >= GBA_BASE:
+                    base_off -= GBA_BASE
+            except (KeyError, TypeError, ValueError):
+                idx, stride, base_off = -1, 16, -1
+            if idx < 0 or stride <= 0 or base_off < 0:
+                skip.append({"id": eid, "module": module, "reason": "bad_pin_config"})
+                continue
+            if len(body) > stride:
+                skip.append({"id": eid, "module": module, "reason": "pin_overflow"})
+                continue
+            redirects.append({
+                "id": eid,
+                "module": module,
+                "kind": "pin",
+                "address": entry.get("address"),
+                "at": f"0x{base_off + idx * stride:X}",
+                "body_hex": body.hex(" "),
+                "stride": stride,
+            })
+            continue
+
         # S2：正文目标必须是真 PCS。WindowTemplate 等「xx 00 yy 00 FF」会被
         # looks_like_jp_text 误收成「み お 」；改指针 → 领航员训练家信息爆错。
         # 列对齐 UI（write.space_pad）放宽 00 密度，仍拒 is_struct_like_pcs。

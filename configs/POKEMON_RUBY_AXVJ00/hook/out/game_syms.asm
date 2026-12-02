@@ -1,9 +1,9 @@
 ; Auto-generated from out/game.map - do not edit
-CreateMonName_Hook equ 0x088023d0
-MonName_HealthboxCopy equ 0x08801fe4
-GetMonNickname_Hook equ 0x08801f80
-MonName_ForDisplay equ 0x08801ee4
-MonName_ReverseLookupJp equ 0x08801f04
+CreateMonName_Hook equ 0x08802558
+MonName_HealthboxCopy equ 0x08801ffc
+GetMonNickname_Hook equ 0x08801f98
+MonName_ForDisplay equ 0x08801efc
+MonName_ReverseLookupJp equ 0x08801f1c
 MapName_DisplayCellLength equ 0x08800018
 UnusedPrintMonName_Hook equ 0x088002c8
 UnusedPrintDecimalNum_Hook equ 0x088002d4
@@ -29,4 +29,4 @@ NickBuf7_Hook equ 0x08800208
 StrEndUnlim equ 0x08800264
 EggNameCopy equ 0x08800280
 PartyMenuDoPrint_Hook equ 0x0880029c
-PartyName_LookupJp equ 0x08802084
+PartyName_LookupJp equ 0x0880220c

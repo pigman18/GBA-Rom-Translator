@@ -134,6 +134,27 @@ def module_allows_slot(game_id: str, module_id: str | None) -> bool:
     return _write_switch(meta, "slot", default=True)
 
 
+def module_pin_config(game_id: str, module_id: str | None) -> dict | None:
+    """模块 ``write.pin``：单条固定区写入（不改指针、不动原区）。
+
+    ``write.pin: {base: '0x09FE0000', stride: 16}``
+    条目须带 ``pin_index``；译文写到 ``base + pin_index*stride``，
+    由自家 hook 直接读该新区。用于「原表/指针保持日文，只显示中文」的场景。
+    """
+    meta = _module_meta(game_id, module_id)
+    write = meta.get("write") or {}
+    if not isinstance(write, dict):
+        return None
+    pin = write.get("pin")
+    if isinstance(pin, dict) and pin.get("base"):
+        try:
+            stride = int(pin.get("stride") or 16)
+        except (TypeError, ValueError):
+            stride = 16
+        return {"base": str(pin["base"]), "stride": stride}
+    return None
+
+
 def module_allows_phrase(game_id: str, module_id: str | None) -> bool:
     """该模块是否允许原地写入（type=replace）。
 
@@ -494,6 +515,7 @@ def plan_entry(
     allow_reloc = module_allows_relocate(game_id, module_id)
     allow_replace = module_allows_replace(game_id, module_id)
     allow_slot = module_allows_slot(game_id, module_id)
+    pin_cfg = module_pin_config(game_id, module_id)
 
     rebase = rebase_truncated_fd_slot(rom, entry)
     write_addr = _entry_address_off(entry)
@@ -529,6 +551,26 @@ def plan_entry(
         return plan
 
     # 整句编码：charmap 00-FF 已含日版控制码，按整句走 charmap.encode 即可，无需按控制符拆段
+    # --- 通路 0: pin（固定区写入，不改指针、不动原区）---
+    #
+    #   「原表/原指针保持日文 + 译文写固定新区 + hook 应用新区」的通用实现：
+    #   条目带 pin_index，模块 write.pin 给出 base/stride。仅在 pin 命中时生效，
+    #   不改变其余模块的 relocate/replace 行为。
+    if pin_cfg:
+        try:
+            pin_index = int(entry.get("pin_index", -1))
+        except (TypeError, ValueError):
+            pin_index = -1
+        if pin_index >= 0:
+            base = int(str(pin_cfg["base"]).replace("0x", ""), 16)
+            pin_addr = base + pin_index * pin_cfg["stride"]
+            return _with_write_meta({
+                "type": "pin",
+                "target_hex": encoded.hex(" "),
+                "pin_addr": f"0x{pin_addr:X}",
+                "pin_stride": pin_cfg["stride"],
+            })
+
     # --- 通路 1: relocate（指针重定向）---
     if allow_reloc and usable_ptrs:
         return _with_write_meta({

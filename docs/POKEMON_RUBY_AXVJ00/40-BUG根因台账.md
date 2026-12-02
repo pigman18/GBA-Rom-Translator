@@ -413,3 +413,23 @@
 3. 输出：`(中文 F7 字节串, 像素宽度)`。宽度按 12px/字（Small 窗 10px），**由名字层直接给出**，渲染层不再从字符串反推 —— 与 BUG-25 之后的 tm3 真实游标天然一致。
 4. 接入点放在 `FD` 占位符处理上：命中翻译表 → 自己用 CHS 渲染路径画名字并推进游标（不交给引擎内联）；未命中 → 记录一次「未译名字」并落回原字节渲染（只保证不崩、不乱位）。
 5. 约束：名字层只负责「字节 → 中文 + 宽度」，不碰窗口/tile 分配；一套表同时服务玩家名、对手名、宝可梦昵称，避免各写一份。
+
+### 已落地部分（2026-12-03，bot 实测）
+
+**链路**（`translate_plan` / `write_plan` / `rows_writer` 新增 pin 通路）
+- `texts.json` 新增模块「预设名」：`write: {relocate:false, replace:false, pin:{base:"0x09FE0000", stride:16}}`，条目带 `pin_index`；
+- 原表/原指针一律不动：产物 `0x081BC1D4 = 40 96 3e 08`、`0x081BC1FC = 58 96 3e 08`（回到 `0x083E9640 / 0x083E9658`）；
+- 原区保持日文（`player.asm`）：`0x083E9640 = 75 53 57 ff`、`0x083E9658 = 6a 79 56 ff`；
+- 译文固定区：`0x09FE0000 = f7 00 1e 91 f7 00 0c 3c ff`（祐树）、`0x09FE0010 = f7 00 0e 2c f7 00 0e ea ff`（小遥）。
+
+**显示 hook**（`hook/src/common/TrainerName.c` + `PrintNextChar_hook.c`）
+- `TrainerName_ForDisplayAddr`：列表屏 `WIN_TEXT_PTR` 指向原区表项地址（`0x083E9640/658`）时换成 pin 区中文，并把新指针**写回** `WIN_TEXT_PTR`（否则第二个码位会读回原串，只显示首字）。
+
+**实测（bot，帧号见 `work/.../newgame_name_*`）**
+- 男：列表「祐树」；存档 `75 53 57 ff ff ff`；
+- 女：列表「小遥」；存档 `6a 79 56 ff ff ff`；
+- origin ROM 载入 translated 存档 → 开始菜单第 2 项正常「ハルカ」（不再是旧版的 `↑ せわ↑`）。
+
+**未完成（下一轮）**
+- 确认框「是…君吧？」/存档摘要走 buffered textMode 2：`index==0` 时 `WIN_TEXT_PTR` 指向内部结构（实测 `0x0806FFEF`），不是字符串；不能在 `PrintNextChar` 层替换。需在 buffered 文本入口（拼串/渲染前）另挂 hook，把名字段换成 pin 区。
+- `0x083E944C/450`（训练家名表 ユウキ/ハルカ，现译「小悠/小遥」）与玩家名「祐树/小遥」不一致，待统一。

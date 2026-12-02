@@ -663,6 +663,53 @@ class RomWriter:
             stats["slot_skipped"] = stats.get("slot_skipped", 0) + 1
             return
 
+        if ptype == "pin":
+            # 固定区写入：不动原区、不改指针，只把译文落到模块指定的 pin 地址。
+            # 供 hook 直接读新区（原表/原指针保持日文，写档也读日文）。
+            raw_addr = plan.get("pin_addr") or ""
+            try:
+                pin_addr = int(str(raw_addr).replace("0x", ""), 16)
+            except ValueError:
+                pin_addr = -1
+            try:
+                stride = int(plan.get("pin_stride") or 16)
+            except (TypeError, ValueError):
+                stride = 16
+            if pin_addr < 0 or stride <= 0:
+                print(
+                    f"  WARN {entry_id} @ 0x{address:X} (cat={category}): "
+                    f"pin 计划缺 pin_addr/pin_stride；保留原文"
+                )
+                stats["kept"] = stats.get("kept", 0) + 1
+                return
+            pin_off = self._to_rom_offset(pin_addr)
+            if pin_off + stride > len(rom):
+                rom.extend(b"\xFF" * (pin_off + stride + 0x1000 - len(rom)))
+            body = bytes(target)
+            if body and not body.endswith(b"\xFF"):
+                body += b"\xFF"
+            if len(body) > stride:
+                print(
+                    f"  WARN {entry_id} @ 0x{address:X} (cat={category}): "
+                    f"pin 正文 {len(body)}B 超 {stride}B 槽，按槽截断"
+                )
+                body = body[: stride - 1] + b"\xFF"
+            occupied = rom[pin_off:pin_off + stride]
+            # armips 扩 ROM 用 0x00 填充；00/FF 都算空闲。
+            if any(b not in (0x00, 0xFF) for b in occupied):
+                raise RuntimeError(
+                    f"pin 区 0x{pin_addr:X} 非空闲（现有 {occupied[:8].hex(' ')}），"
+                    f"拒绝覆盖"
+                )
+            rom[pin_off:pin_off + stride] = b"\xFF" * stride
+            rom[pin_off:pin_off + len(body)] = body
+            stats["pinned"] = stats.get("pinned", 0) + 1
+            print(
+                f"  PIN {entry_id} @ 0x{pin_addr:X} (cat={category}): "
+                f"{len(body)}B 写入固定区（原指针/原区不动）"
+            )
+            return
+
         if ptype == "replace":
             # translate.build.json 已编排好；此处只按 target_hex 直写。
             # 指针槽避让已在 plan finalize；若仍撞上，属 build.json 过期，记 keep。

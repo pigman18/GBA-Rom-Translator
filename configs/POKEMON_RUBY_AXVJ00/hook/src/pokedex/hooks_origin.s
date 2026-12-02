@@ -24,3 +24,9 @@
     ldr r3, =(CreateMonName_Hook | 1)
     bx r3
 .pool
+
+; --- [P28] 图鉴条目页/其它名字打印(同 CreateMonName 结构 @0x0808DCBC) 改中文 ---
+.org 0x0808DCBC
+    ldr r3, =(CreateMonName_Hook | 1)
+    bx r3
+.pool

@@ -36,12 +36,27 @@ local function body(api)
         api.shot(string.format("dex_page%d", i + 1))
     end
 
+    -- 回第 1 页并把光标移到顶部（No.003 已捕获）再进条目页；
+    -- 未捕获空位(破折号)按 A 不进入条目页。
+    for _ = 1, 2 do api.tap("LEFT", 4, 30) end
+    api.shot("dex_back_page1")
+    for _ = 1, 25 do api.tap("UP", 2, 10) end
+    api.shot("dex_top")
+
     -- 进「图鉴条目页」（A 选中列表项）——分类名「たねポケモン」那行
     -- 只在这一页画，列表页看不到；这一页的两个绘制点走的是直接读字段
     -- （不走 getter），是 12px 分类名的验收点。
     api.tap("A", 4, 30)
     api.burst("dex_entry_f", 8, 6)
     api.shot("dex_entry")
+    -- 切到「なきごえ」(叫声)页，验证尖叫页名字
+    api.tap("RIGHT", 4, 20)
+    api.shot("dex_cry_tab")
+    api.tap("A", 4, 40)
+    api.burst("dex_cry", 12, 6)
+    api.shot("dex_cry")
+    api.tap("B", 4, 20)
+    api.burst("dex_cry_back_f", 4, 5)
     api.tap("B", 4, 20)
     api.burst("dex_entry_back_f", 4, 5)
     api.shot("dex_entry_back")

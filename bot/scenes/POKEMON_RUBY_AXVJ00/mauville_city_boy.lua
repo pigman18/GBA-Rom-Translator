@@ -17,28 +17,27 @@ local api = L.new()
 L.preamble(api)
 api.shot("mau_boy_start")
 
--- ① 先能自由行动（传送术在室内不可用；Route118 户外可）
-api.roam{ seq = { "DOWN", "DOWN" }, steps = 8 }
+-- ① 直接 warp（不要在 Route118 草丛里走动，会触发野生遇敌）
 api.shot("mau_boy_pre")
 
--- ② 跳进 Mauville 城市户外
-api.warp{ map = "0:2", x = 29, y = 15, mon = 1 }
+-- ② 跳进 Mauville 城市户外（落在商店前街道 row16 左侧）
+api.warp{ map = "0:2", x = 24, y = 16, mon = 1 }
 api.wait(60)
 api.shot("mau_boy_landed")
 api.burst("mau_boy_enter_f", 14, 8)
 
--- ③ boy 在 (29,16) 左右游走；玩家站 (29,15)。轻点 DOWN（仅转身不走进 boy），
---    再连按 A —— boy 游走经过正下方 (29,16) 时即开对话框；逐帧抓拍覆盖逐字打印。
-api.tap("DOWN", 2, 10)
-api.shot("mau_boy_face")
-for i = 1, 24 do
-    api.tap("A", 5, 22)
+-- ③ 沿 row16 向右走，撞到 boy 停下（顶住 NPC），再按 A 触发对话。
+api.roam{ seq = { "RIGHT" }, steps = 12 }
+for i = 1, 4 do api.tap("RIGHT", 5, 14) end
+api.shot("mau_boy_bump")
+for i = 1, 12 do
+    api.tap("A", 5, 24)
     api.burst(string.format("mau_boy_a%d_f", i), 4, 5)
     api.shot(string.format("mau_boy_a%d", i))
 end
 
--- ④ 若开了框，再逐段推进把两段文本采完整
-for i = 1, 6 do
+-- ④ 逐段推进，把三段文本采完整
+for i = 1, 8 do
     api.tap("A", 5, 45)
     api.burst(string.format("mau_boy_dlg%d_f", i), 6, 6)
     api.shot(string.format("mau_boy_dlg%d", i))

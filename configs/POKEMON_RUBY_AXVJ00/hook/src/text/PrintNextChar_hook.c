@@ -778,7 +778,7 @@ static void grid_fill_blank_cell(TextPrinter *win)
  *     · 背包列表 col20 起就是空白 tile 1 → 立刻停，列表不被误削
  *       （第二版「从光标清到表宽」曾把滚动帧削掉 822 px）。
  * ===================================================================== */
-static void grid_clear_row_tail(TextPrinter *win)
+static void grid_clear_row_tail(TextPrinter *win, int skip_self)
 {
     const uint8_t *tpl = win_template(win);
     uint16_t *map;
@@ -798,10 +798,11 @@ static void grid_clear_row_tail(TextPrinter *win)
     ty = grid_cursor_ty(win);
     start = (unsigned)win_u8(win, WIN_CURSOR_X)
           + (unsigned)win_u8(win, WIN_CURSOR_TILE_X);
-    /* 从光标格的**下一格**开始清：光标格可能正是本行最后一个字
-     * （12px 的第二列），碰它会把字削掉（实测 col20 被清成空白，
-     * 正是「现」的右半列）。 */
-    if (start + 1u < GRID_TILEMAP_W)
+    /* skip_self=1（0xFE 换行）：从光标格**下一格**开始清——光标格可能正是
+     *   本行最后一个字（12px 第二列），碰它会削字（实测 col20 被清成空白）。
+     * skip_self=0（0xFF EOS 消息框行）：光标已在最后一字之后，光标本格就是
+     *   残留旧字所在，必须从光标本格开始清（否则行尾留半个旧字）。 */
+    if (skip_self && start + 1u < GRID_TILEMAP_W)
         start += 1u;
 
     /* 光标右侧：只清「指向公式区」的连续段；遇到非公式区（空白 tile、
@@ -1979,12 +1980,24 @@ static int grid_control(TextPrinter *win, uint8_t c, uint16_t next)
          *   每项都以 0xFF 结束且光标已回到行首，在 0xFF 清会把整行菜单
          *   抹掉（2026-11-23 实测：开始菜单 8 项全消失）。带 0xFE 的
          *   多行文本才是本函数要处理的场景。 */
-        grid_clear_row_tail(win);
+        grid_clear_row_tail(win, 1);
         win_set_u16(win, WIN_STATE, AXV_STATE_NEWLINE);
         return 2;
-    case 0xFF:
+    case 0xFF: {
+        /* BUG-19 对话框行尾残留（2026-12-02 实测判据）：
+         *   消息框的文本行落在 tile 行 curY=15/17（**奇数**、屏幕下半）；
+         *   开始菜单等菜单项落在 curY=2,4,…,16（**偶数**）。
+         *   故仅在「非 buffered 且 ty>=15 且 ty 为奇数」时清行尾——
+         *   消息框短消息（如「连上了真由美的电脑!」）行尾残留被清掉，
+         *   菜单项（偶数行）一律不碰（历史「0xFF 清尾抹掉菜单」的教训）。
+         *   用 skip_self=0 从光标本格清，顺带清掉 095 的半字残留。
+         *   整行残留(BUG-20，旧第 2 行)不在此处理，另修。 */
+        unsigned ty = grid_cursor_ty(win);
+        if (!grid_is_buffered(win) && ty >= 15u && (ty & 1u))
+            grid_clear_row_tail(win, 0);
         win_set_u16(win, WIN_STATE, AXV_STATE_END);
         return 0;
+    }
     default:
         return 1;
     }

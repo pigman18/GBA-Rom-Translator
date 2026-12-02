@@ -349,6 +349,9 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="只校验输入，不起模拟器")
     ap.add_argument("--no-prove", action="store_true",
                     help="跳过读档证明闸门（仅用于不采集对照的诊断场景）")
+    ap.add_argument("--keep-sav", action="store_true",
+                    help="把运行结束时 stage 里的 run.sav 保留到 <side>/final.sav"
+                         "（新游戏流程的产物存档；默认不保留）")
     ap.add_argument("--timeout", type=int, default=900,
                     help="单侧模拟器超时（秒）")
     ap.add_argument("--gdb", dest="gdb_points", default=None, metavar="点[,点]",
@@ -482,6 +485,16 @@ def main() -> int:
                 "path": str(src), "sha256": file_hash(src),
                 "save_sha256": save_sha,
             }
+            # ★ 新游戏流程的产物：游戏内存档后 mGBA 把 flash 写回 stage/run.sav。
+            #   stage 目录在 finally 里会被删，所以想留档必须在这里拷出来。
+            #   --keep-sav 默认关闭，不影响既有对照场景的产物目录。
+            if args.keep_sav:
+                sav = tmp / "run.sav"
+                if sav.is_file():
+                    out_sav = side_dir / "final.sav"
+                    shutil.copyfile(sav, out_sav)
+                    print(f"[bot] {side} 运行结束存档已保留: {out_sav} "
+                          f"({out_sav.stat().st_size}B)")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

@@ -232,6 +232,9 @@ def _plan_table_stride(
 ) -> tuple[dict | None, int, str | None]:
     """成功返回 (table_dict, new_cursor, None)；失败 (None, cursor, reason)。
 
+    [DIAG] MEOWTH_NO_TABLES=1 时全部扩步长表规划直接失败（回落字符串重定向），
+    用于隔离「表重写」是否坏蛋根因。
+
     新步长 = 能放下最长译文的最小 ``old×2^k``；整表搬新区并改指针/移位。
     """
     try:
@@ -253,10 +256,22 @@ def _plan_table_stride(
     #   → 必须让它继续读日文，否则溢出 +0x13(isBadEgg)、加密区失配 →
     #   checksum 校验失败 → 对手贴图变蛋、名字显示「坏蛋」。
     skip_lits = _skip_lits_of(mod)
+    write = mod.get("write") or {}
+    # write.patch_ptr：是否改动原表的指针/乘数字面量（默认 True，由 plan 自动补）。
+    #   False 时：原表与所有读取点保持不动（存档/GetSpeciesName 安全），
+    #   仅把译文表体写到固定目标地址，供独立的只读取名函数使用。
+    patch_ptr = write.get("patch_ptr")
+    patch_ptr = True if patch_ptr is None else bool(patch_ptr)
+    # write.target_ptr：译文表体的目标 GBA 地址（默认 None → plan 自动选空闲区）。
+    target_ptr = write.get("target_ptr")
+    if target_ptr is not None:
+        target_ptr = int(str(target_ptr), 16) if not isinstance(
+            target_ptr, int) else target_ptr
     return _finish_table(
         rom, name, base, stride, count, rows, new_stride,
         name_off=0, old_cap=stride, new_cap=new_stride,
         field_map=None, cursor=cursor, skip_lits=skip_lits,
+        patch_ptr=patch_ptr, target_ptr=target_ptr,
     )
 
 
@@ -275,6 +290,8 @@ def _finish_table(
     field_map: dict | None,
     new_cap: int | None = None,
     skip_lits: set[int] | None = None,
+    patch_ptr: bool = True,
+    target_ptr: int | None = None,
 ) -> tuple[dict | None, int, str | None]:
     if new_cap is None:
         new_cap = new_stride
@@ -283,7 +300,9 @@ def _finish_table(
     literals: list[dict] = []
     note = ""
 
-    if new_stride != old_stride:
+    if new_stride != old_stride and not patch_ptr:
+        note = note or "write.patch_ptr=false：不改原表指针/步长"
+    elif new_stride != old_stride:
         try:
             plan = plan_stride_rewrite(rom, base, old_stride, new_stride,
                                        skip_lits=skip_lits)
@@ -385,17 +404,18 @@ def _finish_table(
     #   ★ write.skip 的槽必须排除：它们要保持指向原表（见 _skip_lits_of 注释）。
     #     漏这一处 = 步长没改（读 6B 布局）却把基址指到 24B 新表 →
     #     取到的是「中文串的碎片」，正是「坏蛋/变蛋」那条事故链的入口。
-    if not literals:
+    if patch_ptr and not literals:
         for lit in find_literal_sites(rom, GBA_BASE + base):
             if skip_lits and lit in skip_lits:
                 continue
             literals.append({"off": f"0x{lit:X}"})
 
     # 步长变了却改不了指令 → 半吊子表会读错槽，整张不写
-    if new_stride != old_stride and not insns:
+    #   （write.patch_ptr=false 时不改指令本就合法：原表保持不动，仅旁置译文表）
+    if patch_ptr and new_stride != old_stride and not insns:
         return None, cursor, note or "步长已变但无可用移位指令"
     # 步长不变但找不到基址字面量：写了也没人读，跳过免占区
-    if new_stride == old_stride and not literals:
+    if patch_ptr and new_stride == old_stride and not literals:
         return None, cursor, "找不到表基址字面量"
 
     blob = bytearray()
@@ -429,10 +449,18 @@ def _finish_table(
         blob += entry
 
     blob_size = len(blob)
-    if cursor + blob_size > TABLE_AREA_END:
-        return None, cursor, "补丁表区域满了"
-    new_base = cursor
-    cursor = (cursor + blob_size + 3) & ~3
+    if target_ptr is not None:
+        # 固定目标地址：表体写到该 GBA 地址对应的文件偏移，不占自动 cursor。
+        # 注意 rom 是 8MB 的 origin，目标可能在扩容区（8~31MB），故用
+        # TABLE_AREA_END（最终 ROM 上界）判界，而非 len(rom)。
+        new_base = target_ptr - GBA_BASE if target_ptr >= GBA_BASE else target_ptr
+        if new_base < 0 or new_base + blob_size > TABLE_AREA_END:
+            return None, cursor, "write.target_ptr 越界"
+    else:
+        if cursor + blob_size > TABLE_AREA_END:
+            return None, cursor, "补丁表区域满了"
+        new_base = cursor
+        cursor = (cursor + blob_size + 3) & ~3
     bin_name = f"plan_table_{name}.bin".replace("/", "_")
     # 文件名简化
     safe = re.sub(r"[^\w\-]+", "_", name)
@@ -454,6 +482,8 @@ def _finish_table(
         "insns": insns,
         "literals": literals,
         "field_map": field_map or {},
+        "patch_ptr": patch_ptr,
+        "target_ptr": (f"0x{target_ptr:X}" if target_ptr is not None else None),
         "note": note,
     }
     return table, cursor, None

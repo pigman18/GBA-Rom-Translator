@@ -23,7 +23,7 @@
 @   所以不能直接复用 NickSlot_Hook（它读 r2 当 dst）。
 @ 做法与 NickSlot 完全一致，只是 dst 取 r1：
 @   species = GetMonData(mon, 11, tmp)
-@   src = 0x09EB0AF4 + species*24   （中文名表，自带 FF）
+@   src = 0x089CA354 + species*24   （中文名表，自带 FF）
 @   逐字节拷到 dst，遇 FF 停
 @ 存档不碰（与 NickFullName / NickSlot 同一原则）。
 @
@@ -74,8 +74,8 @@ NickCopy_Hook:
     cmp  r0, r1
     bge  _Nc_fallback
 
-    @ ③ src = 0x09EB0AF4 + species*24
-    ldr  r3, =0x09EB0AF4
+    @ ③ src = 0x089CA354 + species*24
+    ldr  r3, =0x089CA354
     lsls r1, r0, #1
     adds r1, r1, r0             @ species*3
     lsls r1, r1, #3             @ species*24

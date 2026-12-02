@@ -33,6 +33,10 @@ echo === Compiling PrintNextChar_hook.c (JP takeover engine) ===
 %CC% %CFLAGS% %SRC_ROOT%\text\PrintNextChar_hook.c -o %BUILD%\PrintNextChar_hook.o
 if errorlevel 1 exit /b 1
 
+echo === Compiling common\MonName.c (unified species-name display) ===
+%CC% %CFLAGS% %SRC_ROOT%\common\MonName.c -o %BUILD%\MonName.o
+if errorlevel 1 exit /b 1
+
 
 rem 2026-11-11: paging scheme (page table / PHYS pool / column pool) retired entirely.
 rem Runtime logic all lives in PrintNextChar_hook.c + include/text_grid.h:
@@ -186,6 +190,7 @@ echo === Linking game.elf ===
 %CC% %LDFLAGS% -o %OUT%/game.elf ^
   %BUILD%/text_entry.o ^
   %BUILD%/PrintNextChar_hook.o ^
+  %BUILD%/MonName.o ^
   %BUILD%/MapNamePopup_entry.o ^
   %BUILD%/MapNamePopup_hook.o ^
   %BUILD%/NickSlot_entry.o %BUILD%/NickFullName_entry.o %BUILD%/NickCopy_entry.o %BUILD%/NickBattleMsg_entry.o %BUILD%/NickBuf7_entry.o %BUILD%/StrEndUnlim_entry.o %BUILD%/EggNameCopy_entry.o ^
@@ -226,7 +231,7 @@ rem Stream emit: no copy-vars, no silent fallback. Missing symbol -> no line ->
 rem armips errors at use site (loud failure beats jumping to 0x08800000).
 > %OUT%\game_syms.asm (
     echo ; Auto-generated from out/game.map - do not edit
-    for %%S in (MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook NickSlot_Hook NickFullName_Hook NickSkipTiler_Hook NickCopyCells_Hook NickCopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook PartyName_LookupJp) do (
+    for %%S in (MonName_HealthboxCopy GetMonNickname_Hook MonName_ForDisplay MonName_ReverseLookupJp MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook NickSlot_Hook NickFullName_Hook NickSkipTiler_Hook NickCopyCells_Hook NickCopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook PartyName_LookupJp) do (
         for /f "tokens=1" %%a in ('findstr /R "%%S$" %OUT%\game.map') do @echo %%S equ %%a
     )
 )

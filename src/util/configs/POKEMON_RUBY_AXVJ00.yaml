@@ -4279,7 +4279,7 @@ tiles:
   - id: 宝可梦名
     label: 词条·宝可梦
     group: 词条
-    default: true
+    default: false
     description: 宝可梦名固定表
     start: '0x1ca354'
     end: '0x1cacfb'
@@ -4295,6 +4295,11 @@ tiles:
       relocate: false
       replace: false
       slot: true
+      # 物种名表特殊处理：不改原始指针/乘数（保持 GetSpeciesName 读日版表、存档安全），
+      # 只把中文译名表体写到固定目标地址（日版地址 0x081CA354 + 8MB = 0x089CA354，
+      # 落在 origin 8MB 之后的扩容空闲区，好记且安全），供只读取名函数使用。
+      patch_ptr: false
+      target_ptr: '0x089CA354'
   - id: 招式名
     label: 词条·招式
     group: 词条
@@ -5602,4 +5607,35 @@ gdb:
   cfg:
     n: 10
     winreg: 'r4'
+  default: false
+- name: SetMonEntry
+  address: '0x0803A8E8'
+  description: 'SetMonData/SetBoxMonData 入口：field=r1, mon=r0'
+  cfg:
+    n: 64
+  default: false
+- name: SetBoxMonEntry
+  address: '0x0803A9D8'
+  description: 'SetMonData/SetBoxMonData 入口：field=r1, mon=r0'
+  cfg:
+    n: 64
+  default: false
+- name: XorDec
+  address: '0x080399B4'
+  description: 'XOR48 mon=r0；统计加/解密配对'
+  cfg:
+    n: 32
+  default: false
+- name: XorEnc
+  address: '0x080399D8'
+  description: 'XOR48 mon=r0；统计加/解密配对'
+  cfg:
+    n: 32
+  default: false
+- name: NickRead
+  address: '0x08039F24'
+  description: 'GetMonData 仅 r1=2(NICKNAME)：抓名字读取点 LR/栈'
+  cfg:
+    n: 400
+    only_r1: 2
   default: false

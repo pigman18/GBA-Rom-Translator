@@ -79,73 +79,14 @@
 @ 进入：r0 = dst, r1 = src(局部 nickname), r5 = mon
 @ 退出：r0 = EOS 地址（与 StringCopy 契约一致，0x08042444 的 adds r6,r0 依赖它）
 NickFullName_Hook:
-    push {r4, r5, r6, lr}
-    sub  sp, #32                    @ GetMonData(..,11,..) 的 dst 需 >=32B
-
-    adds r4, r0, #0                 @ r4 = dst
-    adds r6, r1, #0                 @ r6 = src（默认原 nickname）
-
-    @ ① species = GetMonData(mon, MON_DATA_SPECIES=11, tmp)
-    adds r0, r5, #0
-    movs r1, #11
-    add  r2, sp, #0
-    ldr  r3, =0x08039F25            @ ★ |1
+    @ 统一 rename-aware：调用 C MonName_HealthboxCopy(dst, mon)（只读）。
+    @ r0=dst, r1=nickname(忽略), r5=mon；返回 EOS(FF 地址) 供 0x08042444 adds r6,r0。
+    push {lr}
+    adds r1, r5, #0
+    ldr  r3, =MonName_HealthboxCopy
+    movs r2, #1
+    orrs r3, r2
     bl   _Nick_bx_r3
-    @ r0 = species
-
-    @ ② 范围检查 1..411；越界回退原 nickname
-    @    412 = 206<<1，避免 ldr =411 引入字面量池
-    cmp  r0, #1
-    blt  _Nick_copy
-    movs r1, #206
-    lsls r1, r1, #1                 @ r1 = 412
-    cmp  r0, r1
-    bge  _Nick_copy
-
-    @ ③ src = 中文名表 + species*24
-    ldr  r6, =0x09EB0AF4
-    lsls r1, r0, #1
-    adds r1, r1, r0                 @ species*3
-    lsls r1, r1, #3                 @ species*24
-    adds r6, r6, r1
-
-    @ ④ 逐字节拷到 dst，遇 FF 停（含 FF）
-    @
-    @ ★ 5 字上限（2026-11-24 BUG-17）：名字区 0x180 = 384 字节
-    @   = 6 个 64B 单元，Small 8px 步进下 5 字 = ceil(40/8) = 5 单元，够用。
-    @   2026-11-25：步进由 9 改 8 后更宽松（原 ceil(45/8)=6）。
-    @
-    @   旧实现写死 12B（3 个汉字），实测 species 410「代欧奇希斯」5 字
-    @   被截成 3 字，屏幕上只剩「代欧奇」且字形糊在一起（battle_scent 044 帧）。
-    @   名字表实测字数分布：2字 46 / 3字 251 / 4字 80 / 5字 9 —— 4~5 字共 89 个，
-    @   占 22%，不是「罕见」。
-    @
-    @   5 汉字 = 20B（F7 00 hi lo × 5），第 21 字节写 FF。
-    @   超过 5 字的（表里没有）仍截断，不越界。
-_Nick_copy:
-    movs r2, #0
-_Nick_loop:
-    cmp  r2, #20                    @ 20B = 5 个汉字
-    bge  _Nick_trunc
-    ldrb r0, [r6, r2]
-    strb r0, [r4, r2]
-    adds r2, #1
-    cmp  r0, #255
-    bne  _Nick_loop
-    b    _Nick_eos
-
-_Nick_trunc:
-    movs r0, #255                   @ 超长：第 21 字节补 FF
-    strb r0, [r4, r2]
-    adds r2, #1
-
-_Nick_eos:
-    @ ⑤ 返回 EOS 地址 = dst + (r2 - 1)
-    subs r1, r2, #1
-    adds r0, r4, r1
-
-    add  sp, #32
-    pop  {r4, r5, r6}
     pop  {r1}
     bx   r1
 

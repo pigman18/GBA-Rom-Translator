@@ -80,7 +80,7 @@ NickSlot_Hook:
     bge  _Ns_fallback
 
     @ ③ src = 0x1EB0AF4 + species*24
-    ldr  r3, =0x09EB0AF4
+    ldr  r3, =0x089CA354
     lsls r1, r0, #1
     adds r1, r1, r0             @ species*3
     lsls r1, r1, #3             @ species*24

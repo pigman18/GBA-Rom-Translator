@@ -369,7 +369,7 @@ NickSlot2_Tramp:
 ; =============================================================================
 
 .org 0x0811C9E2
-    bl NickDlg_Tramp
+;    bl NickDlg_Tramp   ; [NICK-DISABLED]
 
 .org 0x081B5090
 NickDlg_Tramp:
@@ -440,7 +440,7 @@ NickDlg_Tramp:
 ; =============================================================================
 
 .org 0x0806B36C
-    bl NickBattleMsg_Tramp
+;    bl NickBattleMsg_Tramp   ; [NICK-DISABLED]
 
 ; ★★ 2026-11-27 找到「抓攻击」名字的真正来源（静态+动态双证）★★
 ;
@@ -465,10 +465,10 @@ NickDlg_Tramp:
     bl NickBuf7_Tramp
 
 .org 0x0811D164
-    bl NickCopy_Tramp
+;    bl NickCopy_Tramp   ; [NICK-DISABLED]
 
 .org 0x0811D3B2
-    bl NickCopy_Tramp2
+;    bl NickCopy_Tramp2   ; [NICK-DISABLED]
 
 .org 0x081B5098
 NickBattleMsg_Tramp:
@@ -494,3 +494,16 @@ NickCopy_Tramp2:
     bx  r3
 .pool
 
+
+; =====================================================================
+; [统一] GetMonNickname 入口改写（0x0806B364）
+;   原函数会 StringGetEnd10 截断到 10 字节，中文 3~4 字放不下。
+;   改为 tail-call 到 C 重实现 GetMonNickname_Hook（整名+FF，只读）。
+;   ldr r3,[pc,#0] 在 0x0806B364，取字面量@0x0806B368；bx r3 跳转。
+;   caller 的 bl 已把 lr 置为返回地址，C hook 正常 bx lr 回调用者。
+; =====================================================================
+.org 0x0806B364
+    .dh 0x4B00
+    .dh 0x4718
+    .dh (GetMonNickname_Hook | 1) & 0xFFFF
+    .dh ((GetMonNickname_Hook | 1) >> 16) & 0xFFFF

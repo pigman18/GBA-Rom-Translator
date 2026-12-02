@@ -40,38 +40,16 @@
 #include <stdint.h>
 
 #define JP_SPECIES_TABLE   0x081CA354u
-#define CN_SPECIES_TABLE   0x09EB0AF4u
+#define CN_SPECIES_TABLE   0x089CA354u
 #define SPECIES_COUNT      412u
 #define JP_NAME_STRIDE     6u
 #define CN_NAME_STRIDE     24u
 
-/* 用 nameBuffer 里的日文物种名反查中文表条目地址；未命中返回 0。 */
+/* 统一取名：委托 common/MonName.c 的只读反查（CN 表 = 0x089CA354）。
+ * 保持旧符号名 PartyName_LookupJp，供 PartyMenuDoPrintMonNickname_entry.s 引用。 */
+extern uint32_t MonName_ReverseLookupJp(const uint8_t *p);
+
 uint32_t PartyName_LookupJp(const uint8_t *p)
 {
-    const uint8_t *jp = (const uint8_t *)(uintptr_t)JP_SPECIES_TABLE;
-    unsigned sp;
-
-    if (!p)
-        return 0u;
-    if (p[0] == 0xFFu || p[0] >= 0xF0u)   /* 空串 / 控制码 / 已是中文 */
-        return 0u;
-
-    /* ── 蛋（タマゴ）特判 ────────────────────────────────────────────
-     * 蛋显示「タマゴ」(60 6f 8b ff)，但它**不在物种名表里**（硬编码串），
-     * 所以下面的表循环查不到。返回 hooks_origin.s 里写好的中文「蛋」串。 */
-    if (p[0] == 0x60u && p[1] == 0x6Fu && p[2] == 0x8Bu && p[3] == 0xFFu)
-        return 0x081B5100u;
-
-    for (sp = 1u; sp < SPECIES_COUNT; ++sp) {
-        const uint8_t *cand = jp + sp * JP_NAME_STRIDE;
-        unsigned i = 0u;
-
-        for (; i < JP_NAME_STRIDE; ++i) {
-            if (cand[i] != p[i])
-                break;
-            if (cand[i] == 0xFFu)          /* 连 FF 一起对上才算命中 */
-                return CN_SPECIES_TABLE + sp * CN_NAME_STRIDE;
-        }
-    }
-    return 0u;
+    return MonName_ReverseLookupJp(p);
 }

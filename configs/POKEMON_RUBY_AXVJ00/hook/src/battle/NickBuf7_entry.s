@@ -66,8 +66,8 @@ NickBuf7_Hook:
     cmp  r0, r1
     bge  _N7_fallback
 
-    @ ③ src = 0x09EB0AF4 + species*24
-    ldr  r3, =0x09EB0AF4
+    @ ③ src = 0x089CA354 + species*24
+    ldr  r3, =0x089CA354
     lsls r1, r0, #1
     adds r1, r1, r0
     lsls r1, r1, #3

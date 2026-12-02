@@ -269,6 +269,17 @@ class ProbeSession:
                         self.log(f"  …watch 已命中 {len(self.watch_hits)} 次")
                     continue
 
+                # [only_r1] 过滤：仅当寄存器 r1 等于 cfg.only_r1 时才记录
+                #   （用于在 GetMonData 上只抓 MON_DATA_NICKNAME=2 的读取）
+                _h0 = by_pc.get(pc)
+                if _h0 is not None and _h0.point.cfg.get("only_r1") is not None:
+                    try:
+                        _want = int(_h0.point.cfg["only_r1"])
+                    except (TypeError, ValueError):
+                        _want = None
+                    if _want is not None and (regs.get("r1", 0) & 0xFFFFFFFF) != _want:
+                        continue
+
                 n += 1
                 self.hits = n
                 hook = by_pc.get(pc)

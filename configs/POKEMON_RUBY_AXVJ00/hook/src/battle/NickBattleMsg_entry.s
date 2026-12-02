@@ -35,7 +35,7 @@
 @   StringGetEnd10(dst)
 @ 与本函数体完全一致 ⇒ 战斗消息里的 `<FD 00>`（名字占位）由它填。
 @ 存档昵称是日文（本项目铁律：存档绝不改成中文），所以这里必须换成
-@ 「species → 中文名表 0x09EB0AF4」，与 NickFullName / NickSlot 同一套做法。
+@ 「species → 中文名表 0x089CA354」，与 NickFullName / NickSlot 同一套做法。
 @
 @ ── 铁律 ─────────────────────────────────────────────────────────────
 @ 所有 ldr r3, =0x08xxxxxx 必须 |1（Thumb 位）。
@@ -73,8 +73,8 @@ NickBattleMsg_Hook:
     cmp  r0, r1
     bge  _Nb_fallback
 
-    @ ③ src = 0x09EB0AF4 + species*24
-    ldr  r3, =0x09EB0AF4
+    @ ③ src = 0x089CA354 + species*24
+    ldr  r3, =0x089CA354
     lsls r1, r0, #1
     adds r1, r1, r0             @ species*3
     lsls r1, r1, #3             @ species*24

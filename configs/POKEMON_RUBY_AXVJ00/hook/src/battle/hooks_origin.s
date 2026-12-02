@@ -369,7 +369,7 @@ NickSlot2_Tramp:
 ; =============================================================================
 
 .org 0x0811C9E2
-;    bl NickDlg_Tramp   ; [NICK-DISABLED]
+    bl NickDlg_Tramp
 
 .org 0x081B5090
 NickDlg_Tramp:
@@ -440,7 +440,7 @@ NickDlg_Tramp:
 ; =============================================================================
 
 .org 0x0806B36C
-;    bl NickBattleMsg_Tramp   ; [NICK-DISABLED]
+    bl NickBattleMsg_Tramp
 
 ; ★★ 2026-11-27 找到「抓攻击」名字的真正来源（静态+动态双证）★★
 ;
@@ -465,10 +465,10 @@ NickDlg_Tramp:
     bl NickBuf7_Tramp
 
 .org 0x0811D164
-;    bl NickCopy_Tramp   ; [NICK-DISABLED]
+    bl NickCopy_Tramp
 
 .org 0x0811D3B2
-;    bl NickCopy_Tramp2   ; [NICK-DISABLED]
+    bl NickCopy_Tramp2
 
 .org 0x081B5098
 NickBattleMsg_Tramp:

@@ -864,6 +864,84 @@ static void grid_clear_msgbox_area(TextPrinter *win, unsigned ty0, unsigned nrow
     }
 }
 
+/* =====================================================================
+ * 换段清页（BUG-21，2026-12-02）
+ *
+ * 现象：紫堇市 boy 三段对话，第 2/3 页行尾浮着半字/上标碎屑。
+ *
+ * 机理（动态实测）：
+ *   · 三段是**同一条字符串**，靠 0xFB 换段；PrintNextChar 的 index 一路
+ *     递增（46 → 125 → 163），index==0 的 grid_clear_msgbox_area 只在
+ *     第一段跑过一次，后面两段不再触发。
+ *   · 引擎换段时只清「原版字库」那一套，我们 arena 的表项不在清算范围
+ *     （归档静态分析：官方引擎从不擦旧像素，FillWindow 清不到 arena）。
+ *   · tilemap 实测（translated 033，TB=1）：row15 col19..25 仍是上一段
+ *     更长的行留下的 arena 表项（tile 472..478）；row16 同列还有
+ *     502..508。多出来的列就是屏幕上的碎屑。
+ *   · 曾试过「0xFB 时清文本区」：0xFB 只是等待，当前页还要留在屏幕上
+ *     等玩家按键；在 0xFB 当场清会把**本页正文提前抹掉**（实测 023 帧
+ *     变成空框只剩心形）。必须在玩家按键、引擎把光标复位到首行、
+ *     打印下一页第一个字**之前**清。
+ *
+ * 判据：
+ *   ① 时机：index>0、curTX==0（光标已回行首）、ty>=15，且**上面 3 行
+ *     没有本窗 arena 表项** —— 说明光标在文本区首行（页首）；普通换行
+ *     时光标在第二/三行，上面还有正文，天然跳过。
+ *   ② 只清 [arena, arena_end) 的表项，与 BUG-19 同口径，不碰框体/UI。
+ *   ③ 只在「左对齐 + 屏幕下半」的消息框调用，开始菜单等 ty<15 的排除。
+ * ===================================================================== */
+static int grid_row_has_arena(const uint16_t *map, unsigned ty,
+                              unsigned arena, unsigned arena_end)
+{
+    unsigned x;
+
+    for (x = 0u; x < GRID_TILEMAP_W; ++x) {
+        unsigned v = grid_tilemap_entry(map, x, ty);
+
+        if (v >= arena && v < arena_end)
+            return 1;
+    }
+    return 0;
+}
+
+static void grid_clear_page_start(TextPrinter *win)
+{
+    const uint8_t *tpl = win_template(win);
+    uint16_t *map;
+    unsigned ty, r, i, x, blank, arena, arena_end;
+    uint16_t tb;
+
+    if (!tpl || grid_is_buffered(win))
+        return;
+    map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+    if (!map)
+        return;
+    tb = win_u16(win, WIN_TILE_BASE);
+    blank = (unsigned)tb + 1u;
+    arena = (unsigned)tb + 2u;
+    arena_end = arena + GRID_SEG_COUNT * GRID_SEG_TILES;
+
+    ty = grid_cursor_ty(win);
+    /* 只有「光标回到文本区首行」才算页首：上面 3 行里只要还有 arena
+     * 表项，说明上面还有本段正文，当前只是普通换行 → 不清。 */
+    for (i = 1u; i <= 3u; ++i) {
+        if (ty < i)
+            break;
+        r = ty - i;
+        if (grid_row_has_arena(map, r, arena, arena_end))
+            return;
+    }
+
+    for (r = ty; r < ty + 4u && r < GRID_TILEMAP_W; ++r) {
+        for (x = 0u; x < GRID_TILEMAP_W; ++x) {
+            unsigned v = grid_tilemap_entry(map, x, r);
+
+            if (v >= arena && v < arena_end)
+                grid_tilemap_set(map, x, r, (uint16_t)blank);
+        }
+    }
+}
+
 #ifdef GRID_DIAG
 static void diag_write(unsigned slot, const uint8_t *r)
 {
@@ -2054,6 +2132,16 @@ int PrintNextChar_Hook(TextPrinter *win)
         && win_u8(win, WIN_CURSOR_X) < 10u
         && grid_cursor_ty(win) >= 15u) {
         grid_clear_msgbox_area(win, grid_cursor_ty(win), 4u);
+    }
+    /* BUG-21：同一条字符串靠 0xFB 分页，引擎分页时只清原版字库、
+     * 不清我们的 arena。分页后光标会复位到文本区首行（curTX==0），
+     * 在打印本页第一个字之前把上一页留下的 arena 表项清掉。
+     * index==0 已由上面的 BUG-19 分支处理，这里只管后续页。 */
+    else if (index != 0u && !grid_is_buffered(win)
+             && win_u8(win, WIN_CURSOR_X) < 10u
+             && win_u8(win, WIN_CURSOR_TILE_X) == 0u
+             && grid_cursor_ty(win) >= 15u) {
+        grid_clear_page_start(win);
     }
 
     /* 复刻原版「读一字节、index+1」；后续分支一律设置最终值，不累加。 */

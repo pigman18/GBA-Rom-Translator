@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -200,6 +201,66 @@ def prepare_rom(src: Path, workdir: Path, shared_save: Path | None):
     return staged, save_sha
 
 
+def _wait_with_watchdogs(proc, side, output_dir, timeout, probe=None):
+    """轮询等待 mGBA，三种异常都立即杀进程并报错：
+
+    1. 崩溃弹窗（Crash / Jumped to invalid address）—— 秒级发现；
+    2. scene.log 长时间无增长（模拟停摆/死循环）—— 默认 60s，可用
+       BOT_STALL_TIMEOUT 覆盖；
+    3. 总超时（原 wait_hidden 语义）。
+    """
+    from winhide import find_crash_dialog
+
+    log = output_dir / "scene.log"
+    stall = float(os.environ.get("BOT_STALL_TIMEOUT", "30"))
+    t0 = time.time()
+    last_change = t0
+    last_size = -1
+
+    def _kill():
+        proc.kill()
+        if probe is not None:
+            probe.stop()
+
+    while True:
+        rc = proc.poll()
+        if rc is not None:
+            return rc
+        now = time.time()
+
+        if now - t0 > timeout:
+            _kill()
+            raise SystemExit(f"[ERR] {side} emulator timeout ({timeout}s)")
+
+        crash = find_crash_dialog(proc.pid)
+        if crash:
+            _kill()
+            raise SystemExit(
+                f"[ERR] {side} emulator crashed: {crash}（已杀进程，不再干等）")
+
+        try:
+            size = log.stat().st_size
+            if size != last_size:
+                last_size = size
+                last_change = now
+        except FileNotFoundError:
+            pass
+
+        if now - last_change > stall:
+            _kill()
+            tail = ""
+            try:
+                tail = "\n".join(
+                    log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:])
+            except OSError:
+                pass
+            raise SystemExit(
+                f"[ERR] {side} emulator stalled: scene.log 已 {stall:.0f}s 无增长"
+                f"（模拟停摆/死循环；崩溃弹窗未截获时也走这条）\n{tail}")
+
+        time.sleep(0.5)
+
+
 def run_side(side, source, output_dir, scene, game, mgba,
              ident_hex=None, pos_desc=None, timeout=900,
              gdb_points=None, gdb_port=2345, gdb_timeout=90.0, gdb_watch=None):
@@ -253,7 +314,7 @@ def run_side(side, source, output_dir, scene, game, mgba,
         print(f"[bot] {side} GDB 探针: {gdb_points} @127.0.0.1:{gdb_port}"
               f" -> {output_dir / 'gdb_probe.log'}", flush=True)
     try:
-        rc = wait_hidden(proc, timeout=timeout)
+        rc = _wait_with_watchdogs(proc, side, output_dir, timeout, probe)
     except subprocess.TimeoutExpired:
         proc.kill()
         if probe is not None:

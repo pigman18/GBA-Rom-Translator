@@ -433,3 +433,46 @@
 **未完成（下一轮）**
 - 确认框「是…君吧？」/存档摘要走 buffered textMode 2：`index==0` 时 `WIN_TEXT_PTR` 指向内部结构（实测 `0x0806FFEF`），不是字符串；不能在 `PrintNextChar` 层替换。需在 buffered 文本入口（拼串/渲染前）另挂 hook，把名字段换成 pin 区。
 - `0x083E944C/450`（训练家名表 ユウキ/ハルカ，现译「小悠/小遥」）与玩家名「祐树/小遥」不一致，待统一。
+
+### 2026-12-03 第二版：确认框落地（占位符分派器 hook）
+
+**链路定位（静态+动态）**
+
+- `StringExpandPlaceholders@0x08004530` 的 `\FE` 分支调用 `0x080046D4`；后者查表 `0x081BBAC8`（13 项 handler 地址）→ 尾调 handler 返回名字串指针，`\01` 的 handler 返回 `0x02024C04`（SB2 日文名）。
+- 实现：`hook/src/common/TrainerName.c` 的 `PlaceholderString_Hook` + `hook/patches/trainer_name.asm` 整段重写 `0x080046D4`（原逻辑不变，只在返回前把日文名映射到 pin 区）。
+
+**三次崩溃与根因（全部实证）**
+
+1. `id > 0xD` 分支把数据 `0x083E941C` 当函数调用 → PC 跳进 ROM 数据；修复为直接返回该数据串。
+2. 跳板用 `mov lr,pc`（ARMv5 指令）→ ARM7TDMI 判 undefined：GDB 实测 `cpsr=0x2000009B`、`r15=0x00000004`（UNDEF 向量）。
+3. 跳板 `ldr r0,=Hook` 覆盖了调用者传入的占位符 id：一次性诊断（写 EWRAM `0x0203FE00`）读到 `id=0x0860F0E9`（应为 1）。
+
+**修复（ARMv4T 合法且不破坏 r0）**
+
+```
+.org 0x080046D4
+    push {lr}
+    ldr  r3, =PlaceholderString_Hook + 1   ; +1 = thumb 位
+    bl   0x081B12DE                        ; ROM 自带 bx r3 thunk
+    pop  {r1}
+    bx   r1
+```
+产物字节：`00 b5 02 4b ac f1 01 fe 02 bc 08 47 / e9 21 80 08`。
+
+**验收（bot，产物 SHA256 `2D9F401A5D74E7BA4B9E1DE70A3F0AB6EFC96CBEB9607E9FBD3D2D61B112B861`；当时因 `translated.gba` 被 mGBA 映射占用落在 `_new.gba`，2026-12-03 重打后已覆盖回标准名，SHA 一致）**
+
+- 诊断：`id=1`、`p=0x02024C04`、`ret=0x09FE0000`；`gStringVar1 = f7 00 0c 0c f7 00 1e 91 f7 00 0c 3c f7 00 01 28 3d ff`（是祐树吧?）。
+- 男线 `023.png`「是祐树吧?」、女线 `024.png`「是小遥吧?」；列表页「祐树 / 小遥」。
+- 存档 SB2 @`0xF000`：`75 53 57` / `6A 79 56`（日文）。
+- origin `038.png` 菜单「ハルカ」，translated `038.png`「小遥」。
+- 语料：`texts_translated.json` 的 `\01\05 だね？` → `是\01吧?`（去掉 `\05`=君）。
+
+**bot 崩溃看门狗（`bot/run.py` + `bot/winhide.py`）**
+
+- `find_crash_dialog(pid)` 枚举窗口文本（crash / invalid address / jumped to），命中即杀进程并报 `[ERR] ... emulator crashed`。
+- `scene.log` 30s 无增长 → `[ERR] ... stalled` 并附最后 8 行；总超时语义保留。
+- 验证：崩溃版 ROM 停在 `name_sel` 后，30s 内报 `[ERR] translated emulator stalled`，不再干等 900s。
+
+**遗留**
+
+- ~~产物仍在 `translated_new.gba`~~：已收尾。用户关闭 mGBA 后 2026-12-03 重打，落回标准名 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`（33,554,432 B），SHA256 `2D9F401A…` 与上表全部 bot 验收证据一致；patch 字节 `00 b5 02 4b ac f1 01 fe 02 bc 08 47 / e9 21 80 08`，pin 区 `f7 00 1e 91 f7 00 0c 3c ff` / `f7 00 0e 2c f7 00 0e ea ff`。

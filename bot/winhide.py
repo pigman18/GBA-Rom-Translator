@@ -86,6 +86,60 @@ def _keep_hidden(pid: int, interval: float = 0.15) -> None:
         time.sleep(interval)
 
 
+def _collect_window_texts(pid: int) -> list[str]:
+    """收集该 pid 所有顶层/子窗口的文本（标题 + 静态文本）。"""
+    if not IS_WINDOWS:
+        return []
+    out: list[str] = []
+
+    def _text(hwnd) -> None:
+        buf = ctypes.create_unicode_buffer(512)
+        _user32.GetWindowTextW(hwnd, buf, 512)
+        if buf.value.strip():
+            out.append(buf.value.strip())
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _child_cb(hwnd, _):
+        _text(hwnd)
+        return True
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _cb(hwnd, _):
+        owner = wintypes.DWORD()
+        _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid:
+            _text(hwnd)
+            _user32.EnumChildWindows(hwnd, _child_cb, 0)
+        return True
+
+    try:
+        _user32.EnumWindows(_cb, 0)
+    except Exception:
+        pass
+    return out
+
+
+_CRASH_RE = None
+
+
+def find_crash_dialog(pid: int) -> str | None:
+    """检测 mGBA 的崩溃弹窗。
+
+    mGBA 崩溃（Jumped to invalid address / The game has crashed）时会弹 Qt
+    模态框并**停住模拟**，进程不退出；此前的 bot 只能干等到 900s 超时。
+    这里按 pid 枚举窗口文本，命中即返回描述文本。
+    """
+    global _CRASH_RE
+    if _CRASH_RE is None:
+        import re
+        _CRASH_RE = re.compile(
+            r"crash|invalid address|jumped to", re.I)
+    for t in _collect_window_texts(pid):
+        if _CRASH_RE.search(t):
+            return t
+    return None
+
+
 def popen_hidden(command, cwd=None, env=None):
     """启动子进程并隐藏其窗口。BOT_SHOW_WINDOW=1 时恢复可见（调试用）。"""
     show = os.environ.get("BOT_SHOW_WINDOW") == "1"

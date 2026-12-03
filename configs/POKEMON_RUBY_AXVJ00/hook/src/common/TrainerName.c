@@ -130,3 +130,37 @@ int TrainerName_RewriteInPlace(uint8_t *text)
     }
     return hit ? 1 : 0;
 }
+
+/* ─────────────────────────────────────────────────────────────────────
+ * StringExpandPlaceholders 的占位符分派器（原 0x080046D4）整体重写。
+ *
+ * 原逻辑：id ≤ 0xD → 查表 0x081BBAC8 取 handler 地址 → 尾调 → 返回名字指针；
+ *         id > 0xD → 返回 0x083E941C。
+ * 这里保持同一语义，只在返回前把「日文名」映射成 pin 区中文串。
+ * \01（玩家名）的 handler 返回 0x02024C04（SB2 日文名），所以确认框/摘要/菜单
+ * 全部自动变中文，而写档路径（SetPresetPlayerName）不经过本函数。
+ * ───────────────────────────────────────────────────────────────────── */
+#define PH_TABLE 0x081BBAC8u
+
+uint32_t PlaceholderString_Hook(uint32_t id)
+{
+    typedef uint32_t (*Fn)(void);
+    uint32_t p;
+
+    if (id <= 0xDu) {
+        uint32_t addr = *(volatile const uint32_t *)(PH_TABLE + id * 4u);
+        p = ((Fn)(addr | 1u))();
+    } else {
+        /* 原版：id > 0xD 直接返回数据串 0x083E941C，不调 handler。
+         * 曾经在 else 分支也调 handler，PC 跳进 ROM 数据 → mGBA
+         * "Jumped to invalid address"，bot 侧由 stall 看门狗抓出。 */
+        p = 0x083E941Cu;
+    }
+
+    {
+        const uint8_t *cn = TrainerName_ForDisplayText((const uint8_t *)(uintptr_t)p);
+        if (cn)
+            return (uint32_t)(uintptr_t)cn;
+    }
+    return p;
+}

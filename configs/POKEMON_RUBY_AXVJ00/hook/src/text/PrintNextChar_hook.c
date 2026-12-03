@@ -1350,6 +1350,7 @@ static int grid_is_bag_list(TextPrinter *win)
         && (((uintptr_t)tpl & ~1u) == (uintptr_t)BAG_LIST_TEMPLATE);
 }
 
+
 /* 把两列 64B 写回 VRAM/缓冲，并给每列写一次 tilemap 表项。
  * 非缓冲时若 tile 号会越过 0x1F0（UI 图标段）→ 整字不写，只推进游标。
  *
@@ -1464,11 +1465,17 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             && (grid_cursor_ty(win) >= 18u
                 || (ncols > 1u
                     && t->col + (ncols - 1u) >= 26u))) {
+#ifdef BAG_DBG
+            bag_dbg(1u, win, t, ncols, 0u);
+#endif
             win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
             return;
         }
         t0 = grid_tile_resolved(win, t->col, ncols);
         if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
+#ifdef BAG_DBG
+            if (bag) bag_dbg(2u, win, t, ncols, t0);
+#endif
             diag_ctrl(3u, (uint32_t)t0, 0u);
             win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
             return;                                   /* 保护 UI 图标，宁可不显示 */
@@ -1477,6 +1484,9 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             && !grid_cell_points_to(win, t->col, t0)
             && grid_tile_taken(win, t->col, t0, used)) {
             if (bag) {
+#ifdef BAG_DBG
+                bag_dbg(3u, win, t, ncols, t0);
+#endif
                 diag_ctrl(6u, (uint32_t)t0, 1u);   /* BUG-11：bag 分支拦截 */
                 win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
                 return;
@@ -1504,6 +1514,10 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             UpdateTilemap_PreserveCursorX(win,
                 (uint16_t)(t0 + 2u * c), (uint16_t)(t0 + 2u * c + 1u));
         }
+#ifdef BAG_DBG
+        if (bag)
+            bag_dbg(0u, win, t, ncols, t0);
+#endif
     } else {
         /* ★★ 2026-11-24 BUG-12 定案：buffered 落址必须照原版「指针累加」★★
          *
@@ -2509,8 +2523,12 @@ int PrintNextChar_Hook(TextPrinter *win)
     c = *p;
 
     /* BUG-19：消息框 = 左对齐(cursorX<10) 且位于屏幕下半(ty>=15)。
-     * 左上的「取出/寄存」菜单虽也左对齐但 ty 小 → 排除；开始菜单右置(cursorX≈23) → 排除。 */
+     * 左上的「取出/寄存」菜单虽也左对齐但 ty 小 → 排除；开始菜单右置(cursorX≈23) → 排除。
+     * BUG-27：背包列表窗同样「curX=1 / ty=16」符合上面两条 → 会被误清，
+     * 底行每次新串(index==0)都把上面几行 arena 表项抹成空白。列表窗不是消息框，
+     * 按模板排除。 */
     if (index == 0u && !grid_is_buffered(win)
+        && !grid_is_bag_list(win)
         && win_u8(win, WIN_CURSOR_X) < 10u
         && grid_cursor_ty(win) >= 15u) {
         grid_clear_msgbox_area(win, grid_cursor_ty(win), 4u);

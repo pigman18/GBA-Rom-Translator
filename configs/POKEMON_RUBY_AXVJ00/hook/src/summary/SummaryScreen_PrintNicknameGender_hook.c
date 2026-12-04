@@ -16,8 +16,13 @@
 
 typedef void (*print_gender_t)(void *mon, uint32_t left, uint32_t top);
 
-#define NAME_LEFT  4u
+/* BUG-28：正文区只有 8px 格 8 个（tx1..8 = x8..72），球 art 左移到 0..16 后，
+ * 名字 left=2（x16）可把 12px 五字（60px）摆进 x16..76。left=4 会让末字伸到
+ * x92（越过边框带盖右栏）。性别 left = NAME_LEFT + tiles，五字时 = 10（x80，
+ * 正压深描边），因此越界时不打印，避免在边框上画一个孤立的 ♂/♀。 */
+#define NAME_LEFT  2u
 #define NAME_TOP   0x0Eu
+#define GENDER_LEFT_MAX 9u      /* x72 = 正文区右缘 */
 
 void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
 {
@@ -27,5 +32,7 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
     uint32_t gender_left = (NAME_LEFT + tiles) & 0xFFu;
     print_gender_t print_gender = (print_gender_t)(0x0809D278u | 1u);
 
+    if (gender_left > GENDER_LEFT_MAX)
+        return;
     print_gender(mon, gender_left, NAME_TOP);
 }

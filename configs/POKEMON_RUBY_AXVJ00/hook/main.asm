@@ -42,6 +42,7 @@
 .include "./patches/initialpoke.asm"
 .include "./patches/pokedex.asm"
 .include "./patches/summary_name.asm"
+.include "./patches/summary_name_pos.asm"
 .include "./patches/start_menu.asm"
 .include "./patches/save_menu.asm"
 .include "./patches/lv_healthbox.asm"

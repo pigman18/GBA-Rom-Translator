@@ -439,8 +439,14 @@ NickDlg_Tramp:
 ;   `adds r0,r4` 并调 StringGetEnd10(dst) 收尾，不会二次出错。
 ; =============================================================================
 
-.org 0x0806B36C
-    bl NickBattleMsg_Tramp
+; ★ 2026-12-05 BUG-30：本处 bl 替换已停用。
+;   0x0806B364 的调用者里，队伍菜单用的是 **小栈缓冲**（原函数靠
+;   StringGetEnd10 保证只写 ≤10B+FF）；NickBattleMsg_Hook 会写最多 24B，
+;   越界覆盖调用者栈 ⇒ 队伍菜单黑屏（pc=0x04）。实测：只恢复本处仍崩，
+;   恢复入口+本处才通过。战斗消息名字已由 NickBuf7（0x0811CA82/CA9A）
+;   等**具体调用点**钩子覆盖，此处不再需要。
+; .org 0x0806B36C
+;     bl NickBattleMsg_Tramp
 
 ; ★★ 2026-11-27 找到「抓攻击」名字的真正来源（静态+动态双证）★★
 ;
@@ -496,14 +502,18 @@ NickCopy_Tramp2:
 
 
 ; =====================================================================
-; [统一] GetMonNickname 入口改写（0x0806B364）
-;   原函数会 StringGetEnd10 截断到 10 字节，中文 3~4 字放不下。
-;   改为 tail-call 到 C 重实现 GetMonNickname_Hook（整名+FF，只读）。
-;   ldr r3,[pc,#0] 在 0x0806B364，取字面量@0x0806B368；bx r3 跳转。
-;   caller 的 bl 已把 lr 置为返回地址，C hook 正常 bx lr 回调用者。
+; [已停用 2026-12-05 BUG-30] GetMonNickname 入口改写（0x0806B364）
+;
+;   原函数契约：GetMonData(NICKNAME,dst) + StringGetEnd10(dst)
+;   ⇒ dst 是**调用者缓冲**，原版保证只写 ≤10B+FF。队伍菜单的调用者
+;   给小栈缓冲；本入口改写会用 GetMonNickname_Hook 写最多 48B，
+;   越界覆盖调用者栈 ⇒ 队伍菜单黑屏（GDB pc=0x04、lr=gPlayerParty+8）。
+;
+;   实测：只恢复 0x0806B36C 仍崩；连本处一起恢复才通过。
+;   GetMonNickname_Hook 函数保留给 NickSlot_Hook 等**已知大缓冲**调用者。
 ; =====================================================================
-.org 0x0806B364
-    .dh 0x4B00
-    .dh 0x4718
-    .dh (GetMonNickname_Hook | 1) & 0xFFFF
-    .dh ((GetMonNickname_Hook | 1) >> 16) & 0xFFFF
+; .org 0x0806B364
+;     .dh 0x4B00
+;     .dh 0x4718
+;     .dh (GetMonNickname_Hook | 1) & 0xFFFF
+;     .dh ((GetMonNickname_Hook | 1) >> 16) & 0xFFFF

@@ -184,6 +184,7 @@ def build_mon(
     met_location: int = 25,
     ball_gender: int = 0x21,
     nickname_hex: bytes | None = None,
+    exp: int | None = None,
 ) -> bytes:
     """构造完整 100B struct Pokemon。"""
     # personality：指定 else 用 nature 相关的确定性值（便于复现）
@@ -195,8 +196,9 @@ def build_mon(
         adj = personality - (personality % 25) + nature
         personality = adj & 0xFFFFFFFF
 
-    # 经验值：Gen3 中等速度成长曲线（medium fast）= level^3
-    exp = level ** 3
+    # 经验值：默认按 medium fast（level^3）；要精确等级需传 exp（见 complete_sav.py）
+    if exp is None:
+        exp = level ** 3
 
     blocks = make_substructs(
         species=species,

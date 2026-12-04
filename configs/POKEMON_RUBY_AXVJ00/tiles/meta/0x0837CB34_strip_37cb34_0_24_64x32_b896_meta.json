@@ -1,0 +1,160 @@
+{
+  "name": "0x0837CB34_strip_37cb34_0_24_64x32_b896",
+  "rom_address": "0x0837CB34",
+  "format": "4bpp",
+  "compression": "lz77_swap",
+  "raw_size": 4864,
+  "sprite_size_px": [
+    64,
+    16
+  ],
+  "sprite_count": 1,
+  "tile_size_px": [
+    8,
+    8
+  ],
+  "tiles_per_sprite": 16,
+  "tile_order": "row_major",
+  "palette": {
+    "rom_address": "0x0837B5C8",
+    "format": "gbapal555",
+    "bank_count": 9,
+    "palette_size": 32,
+    "colors_per_bank": 16
+  },
+  "palette_bank_per_sprite": null,
+  "pointer_sources": [
+    {
+      "address": "0x0837DB50",
+      "label": ""
+    }
+  ],
+  "sprites": [
+    {
+      "index": 0,
+      "file": "0x0837CB34_strip_37cb34_0_24_64x32_b896_compose.png"
+    }
+  ],
+  "compose": {
+    "type": "cells",
+    "width": 8,
+    "height": 2,
+    "crop": [
+      0,
+      24,
+      64,
+      16
+    ],
+    "palette_banks": {
+      "8": "0x0837B5C8"
+    },
+    "sources": [
+      {
+        "address": "0x0837CB34",
+        "compression": "lz77_swap"
+      }
+    ],
+    "cells": [
+      [
+        0,
+        3,
+        32832,
+        0
+      ],
+      [
+        1,
+        3,
+        32833,
+        0
+      ],
+      [
+        2,
+        3,
+        32834,
+        0
+      ],
+      [
+        3,
+        3,
+        32835,
+        0
+      ],
+      [
+        4,
+        3,
+        32836,
+        0
+      ],
+      [
+        5,
+        3,
+        32837,
+        0
+      ],
+      [
+        6,
+        3,
+        32838,
+        0
+      ],
+      [
+        7,
+        3,
+        32839,
+        0
+      ],
+      [
+        0,
+        4,
+        32840,
+        0
+      ],
+      [
+        1,
+        4,
+        32841,
+        0
+      ],
+      [
+        2,
+        4,
+        32842,
+        0
+      ],
+      [
+        3,
+        4,
+        32843,
+        0
+      ],
+      [
+        4,
+        4,
+        32844,
+        0
+      ],
+      [
+        5,
+        4,
+        32845,
+        0
+      ],
+      [
+        6,
+        4,
+        32846,
+        0
+      ],
+      [
+        7,
+        4,
+        32847,
+        0
+      ]
+    ],
+    "offset": [
+      0,
+      0
+    ]
+  }
+}

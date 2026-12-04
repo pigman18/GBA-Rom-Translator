@@ -240,7 +240,13 @@ def main() -> int:
                             # 占位格都很常见），再不行才考虑「全 ROM 唯一」
                             # 的跨块回落
                             addr_p, comp_p, base_p = p
-                            data_p, zslot = bdata[addr_p][1], bdata[addr_p][2]
+                            if addr_p in bdata:
+                                data_p, zslot = bdata[addr_p][1], bdata[addr_p][2]
+                            else:
+                                # match_tileset 的未压缩兜底不在 LZ77 块表里
+                                off = addr_p - 0x08000000
+                                data_p = rom[off:off + (max(tiles) + 1) * 32]
+                                zslot = -1
                             if b == ZERO32 and zslot >= 0:
                                 pick = (addr_p, comp_p, zslot)
                             else:

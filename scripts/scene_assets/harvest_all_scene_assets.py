@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import struct
 import sys
 from collections import defaultdict
@@ -45,8 +46,11 @@ from PIL import Image                                # noqa: E402
 from util.gba_ppu import Snapshot, bg_text_layer, compare, render  # noqa: E402
 from util.tiles_patcher import lz77_decompress                # noqa: E402
 
-ROM_PATH = ROOT / "roms" / "origin" / "POKEMON_RUBY_AXVJ00.gba"
-BOT_ROOT = ROOT / "work" / "POKEMON_RUBY_AXVJ00" / "bot"
+# 默认日版；换其他 ROM 时用环境变量覆盖（美版汉化采集用）。
+ROM_PATH = Path(os.environ.get(
+    "SCENE_ASSET_ROM", str(ROOT / "roms" / "origin" / "POKEMON_RUBY_AXVJ00.gba")))
+BOT_ROOT = Path(os.environ.get(
+    "SCENE_ASSET_BOT_ROOT", str(ROOT / "work" / "POKEMON_RUBY_AXVJ00" / "bot")))
 
 VIS_W, VIS_H = 30, 20          # 240×160 的格数
 SCREEN = (240, 160)
@@ -251,6 +255,10 @@ def main() -> int:
                          "（菜单层常混着运行时字形，比例不会高）")
     ap.add_argument("--min-cells", type=int, default=8)
     ap.add_argument("--replay", type=float, default=0.99)
+    ap.add_argument("--per-frame", action="store_true",
+                    help="同一图块集在不同帧上各留一条（默认只留重放率最高的一帧）。"
+                         "背包口袋、图鉴 tab 这类「同一图块集 + 不同格子表」的界面"
+                         "需要它，否则只会剩一张。")
     ap.add_argument("-o", default=str(ROOT / "work" / "scene_assets"))
     args = ap.parse_args()
 
@@ -383,6 +391,8 @@ def main() -> int:
                         }
                         key = (name, bg, m["addr"], m["offset"], bpp,
                                pal["address"], pal["offset"])
+                        if args.per_frame:
+                            key += (run.name, n)
                         old = next((c for c in catalog
                                     if c.get("_key") == key), None)
                         if old is not None:
@@ -398,8 +408,9 @@ def main() -> int:
                         else:
                             d = out_root / name
                             d.mkdir(parents=True, exist_ok=True)
+                            suffix = f"_{n}" if args.per_frame else ""
                             png_path = d / (f"bg{bg}_{m['addr']:08X}_"
-                                            f"{m['offset']:03X}.png")
+                                            f"{m['offset']:03X}{suffix}.png")
                             Image.fromarray(crop).save(png_path)
                             entry["png"] = str(png_path.relative_to(ROOT))
                             entry["_key"] = key

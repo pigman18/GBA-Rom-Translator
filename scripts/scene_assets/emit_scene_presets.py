@@ -100,6 +100,12 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "work" / "scene_presets.yaml"))
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--keep-overlaps", action="store_true",
+                    help="保留同场景内裁剪重叠 ≥80%% 的候选（默认丢弃，"
+                         "但不同图层/不同图块集的重叠可能都是有效界面）")
+    ap.add_argument("--per-frame", action="store_true",
+                    help="按帧分组（同一图块集 + 同一裁剪框，但格子表不同，"
+                         "例如背包各口袋、图鉴各 tab），默认只留格子最多的一帧")
     args = ap.parse_args()
 
     catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
@@ -115,6 +121,8 @@ def main() -> int:
                                      "compression": e["tileset"]["compression"]}]
         key = (srcs[0]["address"], e["tileset"]["offset"], e["bpp"],
                tuple(e["crop"]), len(srcs))
+        if args.per_frame:
+            key += (e["scene"], e["frame"])
         groups[key].append(e)
 
     picked = [max(v, key=lambda e: (e["cell_count"], e.get("replay", 1.0)))
@@ -148,9 +156,10 @@ def main() -> int:
     for e in picked:
         if e.get("layer") == "obj" and not _obj_only(e):
             continue
-        clash = [k for k in kept
-                 if k["scene"] == e["scene"]
-                 and _overlap(k["crop"], e["crop"]) >= 0.8]
+        clash = [] if args.keep_overlaps else [
+            k for k in kept
+            if k["scene"] == e["scene"]
+            and _overlap(k["crop"], e["crop"]) >= 0.8]
         if clash:
             print(f"  重叠丢弃 {e['png']} (与 {clash[0]['png']} 重叠)")
             continue
@@ -208,6 +217,8 @@ def main() -> int:
                f"_{crop[0]}_{crop[1]}_{crop[2]}x{crop[3]}")
         if multi:
             pid += f"_s{len(srcs)}"
+        if args.per_frame:
+            pid += "_" + e["scene"].replace("cn_", "") + "_" + e["frame"].split("/")[1]
         preset = {
             "id": pid,
             "label": f"{e['scene']} 界面图块 {srcs[0]['address']}",

@@ -470,3 +470,23 @@ python scripts/textdata/show_baseline.py C                      # 看 C 级有�
    - 文字残留 ⇒ `bag`（说明框翻第 2 页）、`dialogue`（告别/重开）、`navigator`（说明句重画）
    - 背景被涂 ⇒ `navigator`（トレーナーアイ 左栏）
    - 六行同名类 ⇒ `pokemon_menu`（队伍列表）
+
+---
+
+## 新增：日文图片 UI 场景（2026-12-04）
+
+这三条场景是为 `tiles_patcher` 的**预渲染日文图块**补覆盖，不是文本引擎验收：
+
+| 场景 | 存档 | 目标 | 结果 |
+|---|---|---|---|
+| `gamecorner_slots` | `pc_warp.sav` | Mauville 游戏厅老虎机 `10:3` | ✅ 命中 `(1,8)`，进入老虎机；导出 `0x083C893C`（底栏 `SELECT せつめい` / `B おわる`） |
+| `contest_enter` | `pc_warp.sav` | Lilycove 大赛报名台 `13:4` | ✅ 命中 `(6,4)`；Lilycove 是 Master 组，队伍无缎带 ⇒ 只能看报名对话 |
+| `contest_run` | `pc_warp.sav` | Verdanturf 大赛 Normal 组 `6:0` | ✅ 命中 `(5,4)`，报名后 warp 到 `25:28`，采到评委/分数/Appeal 界面 |
+
+关键点：
+
+- `gamecorner_slots` 在 `warp` 后 poke 硬币 `SB1+0x494 = 500`，否则只弹「没有硬币」。
+- `contest_run` 在 `warp` 后 poke Contest Pass 到 Key Items 第 10 格
+  `SB1+0x5D8 = 266`（数量 `+0x5DA = 1`），否则 Lilycove/Verdanturf 只提示去 Slateport。
+- 老虎机 UI 的 `0x083C893C` 是整屏 240×160 静态 BG；动态转轮是 OBJ，不在导出范围。
+- 采集/导出流程见 `scripts/scene_assets/README.md`。

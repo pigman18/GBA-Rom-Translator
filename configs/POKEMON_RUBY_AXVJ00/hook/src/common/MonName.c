@@ -44,9 +44,19 @@ static int MonName_EqUntilFF(const uint8_t *a, const uint8_t *b)
     }
 }
 
+/* 蛋的昵称固定是 タマゴ(60 6F 8B FF)；蛋 species=0，原名表查不到，
+ * 必须在 species 分支之前直接换成 party hooks_origin.s 的「蛋」串。
+ * 只返回指针，不写回存档；调用方按 FF 拷贝，长度安全。 */
+static int MonName_IsEggNick(const uint8_t *p)
+{
+    return p && p[0] == 0x60u && p[1] == 0x6Fu && p[2] == 0x8Bu && p[3] == 0xFFu;
+}
+
 /* 有 species id 时的显示名：未改名→中文，否则→昵称。返回指针。 */
 const uint8_t *MonName_ForDisplay(uint16_t species, const uint8_t *nickname)
 {
+    if (MonName_IsEggNick(nickname))
+        return (const uint8_t *)(uintptr_t)EGG_NAME_ADDR;
     if (species >= 1u && species < NAME_COUNT) {
         const uint8_t *jp = (const uint8_t *)(JP_TABLE + species * JP_STRIDE);
         if (nickname == 0)

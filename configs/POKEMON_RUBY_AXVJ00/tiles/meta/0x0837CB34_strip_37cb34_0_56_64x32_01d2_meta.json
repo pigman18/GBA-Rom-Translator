@@ -1,0 +1,160 @@
+{
+  "name": "0x0837CB34_strip_37cb34_0_56_64x32_01d2",
+  "rom_address": "0x0837CB34",
+  "format": "4bpp",
+  "compression": "lz77_swap",
+  "raw_size": 4864,
+  "sprite_size_px": [
+    64,
+    16
+  ],
+  "sprite_count": 1,
+  "tile_size_px": [
+    8,
+    8
+  ],
+  "tiles_per_sprite": 16,
+  "tile_order": "row_major",
+  "palette": {
+    "rom_address": "0x0837B5C8",
+    "format": "gbapal555",
+    "bank_count": 9,
+    "palette_size": 32,
+    "colors_per_bank": 16
+  },
+  "palette_bank_per_sprite": null,
+  "pointer_sources": [
+    {
+      "address": "0x0837DB50",
+      "label": ""
+    }
+  ],
+  "sprites": [
+    {
+      "index": 0,
+      "file": "0x0837CB34_strip_37cb34_0_56_64x32_01d2_compose.png"
+    }
+  ],
+  "compose": {
+    "type": "cells",
+    "width": 8,
+    "height": 2,
+    "crop": [
+      0,
+      56,
+      64,
+      16
+    ],
+    "palette_banks": {
+      "8": "0x0837B5C8"
+    },
+    "sources": [
+      {
+        "address": "0x0837CB34",
+        "compression": "lz77_swap"
+      }
+    ],
+    "cells": [
+      [
+        0,
+        7,
+        32864,
+        0
+      ],
+      [
+        1,
+        7,
+        32865,
+        0
+      ],
+      [
+        2,
+        7,
+        32866,
+        0
+      ],
+      [
+        3,
+        7,
+        32867,
+        0
+      ],
+      [
+        4,
+        7,
+        32868,
+        0
+      ],
+      [
+        5,
+        7,
+        32869,
+        0
+      ],
+      [
+        6,
+        7,
+        32870,
+        0
+      ],
+      [
+        7,
+        7,
+        32871,
+        0
+      ],
+      [
+        0,
+        8,
+        32872,
+        0
+      ],
+      [
+        1,
+        8,
+        32873,
+        0
+      ],
+      [
+        2,
+        8,
+        32874,
+        0
+      ],
+      [
+        3,
+        8,
+        32875,
+        0
+      ],
+      [
+        4,
+        8,
+        32876,
+        0
+      ],
+      [
+        5,
+        8,
+        32877,
+        0
+      ],
+      [
+        6,
+        8,
+        32878,
+        0
+      ],
+      [
+        7,
+        8,
+        32879,
+        0
+      ]
+    ],
+    "offset": [
+      0,
+      0
+    ]
+  }
+}

@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "game": "POKEMON_RUBY_AXVJ00",
+  "tiles_dir": "configs/POKEMON_RUBY_AXVJ00/tiles",
+  "out_dir": "work/prerendered_zh",
+  "note": "region: text=原日文, zh=中文, x/y=文字框左上角(像素), pitch=原字距, glyph_h=原字高, glyph_w=原字宽. ink/shadow/bg 可省略，默认从 region 自动取。",
+  "entries": [
+    {
+      "id": "scene_0837c0d4_000_0_0_240x24",
+      "png": "0x0837C0D4_compose.png",
+      "regions": [
+        {
+          "text": "あか",
+          "zh": "红",
+          "x": 24,
+          "y": 4,
+          "pitch": 12,
+          "glyph_h": 10,
+          "glyph_w": 12
+        },
+        {
+          "text": "みどり",
+          "zh": "绿",
+          "x": 74,
+          "y": 4,
+          "pitch": 12,
+          "glyph_h": 10,
+          "glyph_w": 12
+        },
+        {
+          "text": "おおきさ",
+          "zh": "大小",
+          "x": 124,
+          "y": 4,
+          "pitch": 12,
+          "glyph_h": 10,
+          "glyph_w": 12,
+          "shadow": "386800"
+        },
+        {
+          "text": "もどる",
+          "zh": "返回",
+          "x": 186,
+          "y": 4,
+          "pitch": 12,
+          "glyph_h": 10,
+          "glyph_w": 12
+        }
+      ]
+    },
+    {
+      "id": "strip_37cb34_0_136_64x16_30b3",
+      "png": "0x0837CB34_strip_37cb34_0_136_64x16_30b3_compose.png",
+      "regions": [
+        {
+          "text": "はずす",
+          "zh": "取消",
+          "x": 32,
+          "y": 0,
+          "pitch": 12,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "000000",
+          "max_w": 32
+        }
+      ]
+    },
+    {
+      "id": "strip_37cb34_0_112_64x16_8516",
+      "png": "0x0837CB34_strip_37cb34_0_112_64x16_8516_compose.png",
+      "regions": [
+        {
+          "text": "メニュー",
+          "zh": "菜单",
+          "x": 32,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "000000"
+        }
+      ]
+    },
+    {
+      "id": "strip_37cb34_0_56_64x32_01d2",
+      "png": "0x0837CB34_strip_37cb34_0_56_64x32_01d2_compose.png",
+      "regions": [
+        {
+          "text": "つかまえたかず",
+          "zh": "捕获数量",
+          "x": 4,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "000000"
+        }
+      ]
+    },
+    {
+      "id": "strip_37cb34_0_24_64x32_b896",
+      "png": "0x0837CB34_strip_37cb34_0_24_64x32_b896_compose.png",
+      "regions": [
+        {
+          "text": "みつけたかず",
+          "zh": "发现数量",
+          "x": 8,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "000000"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9434_136_114_128x16_ad2b",
+      "png": "0x083B9434_strip_3b9434_136_114_128x16_ad2b_compose.png",
+      "regions": [
+        {
+          "text": "スイッチオフ",
+          "zh": "关闭",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9434_136_94_128x16_39a0",
+      "png": "0x083B9434_strip_3b9434_136_94_128x16_39a0_compose.png",
+      "regions": [
+        {
+          "text": "きあいパンチ",
+          "zh": "真气拳",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ],
+      "verified": false,
+      "note": "像素上「パ」跨两格、行尾只剩「ン」，8px 字距模型不成立；仅用于翻译，不入 OCR 模板库"
+    },
+    {
+      "id": "strip_3b9434_136_74_128x16_63cc",
+      "png": "0x083B9434_strip_3b9434_136_74_128x16_63cc_compose.png",
+      "regions": [
+        {
+          "text": "トレーナーアイ",
+          "zh": "训练家眼",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9434_136_54_128x16_d259",
+      "png": "0x083B9434_strip_3b9434_136_54_128x16_d259_compose.png",
+      "regions": [
+        {
+          "text": "コンディション",
+          "zh": "状态",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9434_120_34_128x16_ef6d",
+      "png": "0x083B9434_strip_3b9434_120_34_128x16_ef6d_compose.png",
+      "regions": [
+        {
+          "text": "ポケモンステップ",
+          "zh": "宝可梦步数",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ],
+      "verified": false,
+      "note": "像素行只有 7 个字（テ 未渲染/被裁），8px 字距模型不成立；仅用于翻译，不入 OCR 模板库"
+    },
+    {
+      "id": "strip_3b9920_0_33_96x32_0d08",
+      "png": "0x083B9920_strip_3b9920_0_33_96x32_0d08_compose.png",
+      "regions": [
+        {
+          "text": "メインメニュー",
+          "zh": "主菜单",
+          "x": 16,
+          "y": 4,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9920_136_68_128x16_5b50",
+      "png": "0x083B9920_strip_3b9920_136_68_128x16_5b50_compose.png",
+      "regions": [
+        {
+          "text": "ポケモンサーチ",
+          "zh": "搜索",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3ba2dc_0_33_96x32_3ec2",
+      "png": "0x083BA2DC_compose.png",
+      "regions": [
+        {
+          "text": "コンディション",
+          "zh": "状态",
+          "x": 16,
+          "y": 4,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3ba91c_0_28_64x16_1d81",
+      "png": "0x083BA91C_compose.png",
+      "regions": [
+        {
+          "text": "てもちポケモン",
+          "zh": "队伍",
+          "x": 4,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3b9920_120_48_128x16_c24c",
+      "png": "0x083B9920_strip_3b9920_120_48_128x16_c24c_compose.png",
+      "regions": [
+        {
+          "text": "てもちポケモン",
+          "zh": "队伍",
+          "x": 16,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3ba578_0_1_96x32_f8a0",
+      "png": "0x083BA578_compose.png",
+      "regions": [
+        {
+          "text": "トレーナーアイ",
+          "zh": "训练家眼",
+          "x": 16,
+          "y": 4,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "strip_3ba408_0_1_96x32_1002",
+      "png": "0x083BA408_compose.png",
+      "regions": [
+        {
+          "text": "きあいパンチ",
+          "zh": "真气拳",
+          "x": 16,
+          "y": 4,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ],
+      "verified": false,
+      "note": "像素上「パ」跨两格、行尾只剩「ン」，8px 字距模型不成立；仅用于翻译，不入 OCR 模板库"
+    },
+    {
+      "id": "bag_pocket_004",
+      "png": "0x087F2134_bag_pocket_004_compose.png",
+      "regions": [
+        {
+          "text": "どうぐ",
+          "zh": "道具",
+          "x": 40,
+          "y": 0,
+          "pitch": 16,
+          "glyph_h": 16,
+          "ink": "000000",
+          "shadow": "283840",
+          "max_w": 48,
+          "erase_all": true
+        }
+      ]
+    },
+    {
+      "id": "bag_pocket_005",
+      "png": "0x087F2134_bag_pocket_005_compose.png",
+      "regions": [
+        {
+          "text": "モンスターボール",
+          "zh": "精灵球",
+          "x": 32,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "000000",
+          "shadow": "283840",
+          "erase_all": true
+        }
+      ]
+    },
+    {
+      "id": "bag_pocket_006",
+      "png": "0x087F2134_bag_pocket_006_compose.png",
+      "regions": [
+        {
+          "text": "わざマシン",
+          "zh": "招式机",
+          "x": 40,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "000000",
+          "shadow": "283840",
+          "erase_all": true
+        }
+      ]
+    },
+    {
+      "id": "bag_pocket_007",
+      "png": "0x087F2134_bag_pocket_007_compose.png",
+      "regions": [
+        {
+          "text": "きのみ",
+          "zh": "树果",
+          "x": 40,
+          "y": 0,
+          "pitch": 16,
+          "glyph_h": 16,
+          "ink": "000000",
+          "shadow": "283840",
+          "max_w": 48,
+          "erase_all": true
+        }
+      ]
+    },
+    {
+      "id": "bag_pocket_008",
+      "png": "0x087F2134_bag_pocket_008_compose.png",
+      "regions": [
+        {
+          "text": "たいせつなもの",
+          "zh": "重要物品",
+          "x": 32,
+          "y": 0,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "000000",
+          "shadow": "283840",
+          "erase_all": true
+        }
+      ]
+    },
+    {
+      "id": "scene_083ba1a8_000_0_33_96x32",
+      "png": "0x083BA1A8_compose.png",
+      "regions": [
+        {
+          "text": "メインメニュー",
+          "zh": "主菜单",
+          "x": 16,
+          "y": 5,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "505048"
+        }
+      ]
+    },
+    {
+      "id": "pokemon_menu_back_087ee038_000_160_136_80x24",
+      "png": "0x087EE038_compose.png",
+      "regions": [
+        {
+          "text": "もどる",
+          "zh": "返回",
+          "x": 44,
+          "y": 8,
+          "pitch": 8,
+          "glyph_h": 16,
+          "ink": "F8F8F8",
+          "shadow": "201018"
+        }
+      ]
+    },
+    {
+      "id": "gamecorner_slots_bottom_083c893c_000_0_144_240x16",
+      "png": "0x083C893C_compose.png",
+      "regions": [
+        {
+          "text": "せつめい",
+          "zh": "说明",
+          "x": 136,
+          "y": 5,
+          "pitch": 8,
+          "glyph_h": 9,
+          "ink": "F8F8F8",
+          "shadow": "003078",
+          "bg": "3890F8",
+          "max_w": 32
+        },
+        {
+          "text": "おわる",
+          "zh": "结束",
+          "x": 200,
+          "y": 5,
+          "pitch": 8,
+          "glyph_h": 9,
+          "ink": "F8F8F8",
+          "shadow": "003078",
+          "bg": "3890F8"
+        }
+      ]
+    }
+  ]
+}

@@ -223,7 +223,8 @@ function M.new()
                           x = opt.x, y = opt.y,
                           steps = opt.steps or 24,
                           n = opt.timeout or 120,
-                          wild = opt.wild }
+                          wild = opt.wild,
+                          hold_on_hit = opt.hold_on_hit }
             return api
         end,
         -- ★★ 跨图漫游：只按方向推进，不依赖绝对格坐标。

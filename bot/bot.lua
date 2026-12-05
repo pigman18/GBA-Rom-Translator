@@ -1418,6 +1418,8 @@ local function hunt_begin(st, fr)
     HUNT_DONE = 0
     HUNT_T0   = fr
     HUNT_REL  = 0
+    -- 复现用户「手指一直按着方向键」：遇敌帧不松手
+    HUNT_HOLD_ON_HIT = st.hold_on_hit and true or false
 
     -- 起点来自 SaveBlock1（prove 之后可用）；取不到就用场景给的 x/y
     local sx, sy = st.x, st.y
@@ -1441,7 +1443,7 @@ local function hunt_step(fr)
     -- ① 遇敌判定优先：DISPCNT 一旦不是野外值，立刻停手
     local dis = emu:read16(0x04000000)
     if dis ~= HUNT_WILD then
-        emu:setKeys(0)
+        if not HUNT_HOLD_ON_HIT then emu:setKeys(0) end
         HUNT_ACTIVE = false
         -- 顺带打地图 ID：换成室内图（道馆/会场）时也会触发停止，
         -- 这时"不是遇敌"而是"进图了"，日志里必须能分辨。

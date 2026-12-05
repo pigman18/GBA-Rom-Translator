@@ -1258,7 +1258,72 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - `bot/gdbprobe.py` 对 watch 停因新增：从 `T05watch:ADDR` 解析命中地址、
   记录 r0-r3/sp，多地址 watch 不再张冠李戴；本次就是靠它抓到
   `grid_clear_msgbox_area`。
-- 用户存档 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav`（SHA `abd5da7f…`）
-  未改动；所有 bot 运行都用副本。
+- 用户存档 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav` 在 19:58 被用户
+  mGBA 重写（SHA `abd5da7f…`→`c65fa0c5…`）；本仓所有 bot 运行只用副本，
+  未写用户存档。
+
+## 二十六、BUG-33 遇敌后 translated 侧软重置（2026-12-05 复现；2026-12-06 根因定案与修复）
+
+### 结论（先看帧再下结论）
+
+产物 `32567940…` 的 `battle_full` 真实采集里，**translated 侧在战斗菜单出现
+前软重置回标题/主菜单，origin 侧正常**。这解释了用户实机（mGBA 0.10.5）
+「遇敌后闪退」的报告。
+
+### 证据（逐帧）
+
+- `battle_full/20261205T200447_764585`（用户队伍移植进 Route118 存档）：
+  - origin 帧 **052**：ラクライ战、ODDISH 在场（战斗界面）；
+  - origin 帧 **127**：仍在战斗界面；
+  - translated 帧 **052**：**宝可梦 logo**（重置后的启动画面）；
+  - translated 帧 **084 / 127**：**主菜单**（继续游戏/新游戏/设置）。
+  ⇒ translated 在遇敌开场文本结束后、战斗菜单绘制前软重置。
+- `battle_full/20261205T200006_531464`（stock save）：translated 帧 052 仍在
+  遇敌转场、帧 127 已是主菜单；同样重置。
+- 复工具：`work/_bug33_userparty_route118.sav`（用户队伍，`savedit` 只能改
+  同图坐标；改地图无效，其注释有实测结论）。
+
+### 已作废的错误方向（不要再用）
+
+- 曾写「`battle_full`/`battle_dialog` 127/314 帧通过、未复现」——**错误**：
+  `run.py` exit 0 只代表脚本跑完，没有逐帧检查画面；实际 translated 早已
+  回标题/主菜单。`battle_dialog` 的 314 帧同样**未逐帧复核**，不能当通过。
+- 曾用「每帧强制 RIGHT」的临时补丁 ROM（`work/_mgba105/auto.gba`，
+  0x08000438 `eors r3,r1`→`movs r3,#0x10`）在 0.10.5/dev 上复现「回标题」，
+  但同一补丁的 origin 也重置；该现象是补丁恒定按键的副作用，与用户 bug
+  无关，已作废。
+- 0.10.5 的 `mGBA.exe` 无 `--script`，bot 不能直接驱动；PowerShell
+  `SendKeys` 被沙箱安全策略拒绝。这些只是环境限制，不是结论。
+
+### 根因（2026-12-06，静态字节 + GDB 动态双证）
+
+- 正常产物 e84c4a6 `2d1aa4ee…` 与异常产物 279c0af `96558b94…` 的低 8MB 仅 **80 字节**不同，
+  其中 `0x081B50D8`：
+  - 正常：`00 4b 18 47 31 00 80 08` = `NickSlot2_Tramp`（`NickSlot_Hook|1`），
+    服务战斗消息 `0x0811C7AA`，契约 `r0=mon, r1=2(MON_DATA_NICKNAME), r2=dst`；
+  - 异常：`00 4b 18 47 49 20 80 08` = 摘要 `NickSummary_Tramp`（`GetMonNickname_Hook|1`），
+    同地址覆盖了 `NickSlot2_Tramp`。`5e677be` 注释误以为 `0x081B50D8` 是空洞，
+    实际它是 `battle/hooks_origin.s` 的 `NickSlot2_Tramp`。
+- GDB（异常产物 `96558b94`，run `battle_full/20261205T222303_959467`）在 `0x081B50D8` 命中：
+  `PC=0x081B50D8 LR=0x0811C7AE r0=0x03004290 r1=0x00000002 r2=0x03007DE8`。
+  `r1=2` 被 `GetMonNickname_Hook` 当成 dst 指针，契约错位 → 战斗菜单出现前软重置。
+- 反证：把异常产物 `0x081B50D8` 的 8 字节换回 `NickSlot2_Tramp`（不重编译），
+  `battle_full` 帧 032/038/052 立即恢复战斗菜单/招式列表。
+
+### 修复（2026-12-06）
+
+- `configs/POKEMON_RUBY_AXVJ00/hook/src/summary/hooks_origin.s`：`NickSummary_Tramp`
+  从 `0x081B50D8` 移到空闲槽 `0x081B50F0`（`EggNameCopy` 已停用后的 8B 槽）；
+  `0x081B50D8` 保留给战斗 `NickSlot2_Tramp`。两处摘要 `bl` 由 armips 重算目标。
+- 产物 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，SHA256
+  `f630438953f58d060d8c9d15d2977f1d197827c181a14bc11a43743c8ed18d2c`。
+
+### 验证（bot 逐帧，2026-12-06）
+
+- `battle_full/20261205T222108_574273`（stock save，127 帧对）：translated 帧 032/038
+  `火焰鸡要怎么做?` + 战斗菜单，帧 052 招式列表；不再回版权白字。
+- `_probe_sum_ud/20261205T221920_434644`（用户盒子存档，95 帧对）：帧 037/059
+  摘要名字正常，帧 048 蛋页「蛋」；移动跳板未破坏摘要昵称。
+- 状态：bot 逐帧通过，**待用户实机验收**。
 
 

@@ -51,6 +51,32 @@
     .dh (PartyMenuDoPrint_Hook | 1) & 0xFFFF
     .dh ((PartyMenuDoPrint_Hook | 1) >> 16) & 0xFFFF
 
+; 2026-12-05：名字起点按实际长度动态右对齐。
+; 原 0x0806B2AE `bl 0x08002CFC` 改跳 PartyName_X_Tramp（ROM 跳板，bl 可达）。
+; 跳板再 ldr/bx 到 game.bin 的 PartyName_AdjustX 决定最终 x；
+; 短名保持表值，超宽才左移。跳板放 0x081B5150（summary 跳板之后、
+; FontType1Map 0x081B51AC 之前的 0x00 空洞）。
+.org 0x0806B2AE
+    bl PartyName_X_Tramp
+.org 0x081B5150
+PartyName_X_Tramp:
+    push {r0, r1, r2, r3, lr}       ; [0]=r0 [4]=r1 [8]=r2 [12]=x [16]=lr
+    add r0, r3, #0                  ; arg0 = x
+    ldr r3, =(PartyName_AdjustX | 1) ; arg1 = text 已在 r1
+    bl PartyName_via                ; thunk 用 r3 跳到 game.bin
+    str r0, [sp, #12]               ; 新 x 写回保存槽
+    ldr r0, [sp, #0]                ; 恢复 window
+    ldr r1, [sp, #4]                ; 恢复 text
+    ldr r2, [sp, #8]                ; 恢复 r2=1
+    ldr r3, [sp, #12]               ; r3 = 新 x
+    add sp, #20                     ; 20B 全部弹出，回到原函数栈（[sp]=y）
+    bl 0x08002CFC                   ; 原 Text_InitWindow8004E3C（ROM 内，bl 可达）
+    ldr r3, =0x0806B2B3             ; 回到 0x0806B2B2 的 adds r0,r4,#0
+    bx r3
+PartyName_via:
+    bx r3
+.pool
+
 ; -----------------------------------------------------------------------------
 ; 「蛋」的中文串（供 hook 对 タマゴ 特判时返回）
 ;   蛋 = charmap 编码 0x02EE → F7 00 02 EE FF

@@ -53,3 +53,54 @@ uint32_t PartyName_LookupJp(const uint8_t *p)
 {
     return MonName_ReverseLookupJp(p);
 }
+
+/* 队伍名字起点动态右对齐（2026-12-05）
+ *
+ * x 是表 0x0835034C 给出的原起点（tile，8px）：
+ *   x==16：右列行 1..5，名字可见区为 tx16..tx23 内沿 = 56px；
+ *   x==5 ：左面板首只（双打左栏同起点），名字区约 68px。
+ * 宽度按实际字形计：中文 F7 00 hi lo = 12px，日文/ASCII 单字节 = 8px。
+ * 不超宽 → 原样返回（2/3/4 字中文名、原版日文/英文名都不动）；
+ * 超宽 → 左移最少 tile，让名字右端刚好落进可见区
+ * （5 字中文 60px 超 56px → 左移 1 tile）。
+ */
+uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text)
+{
+    uint32_t len = 0;
+    uint32_t need = 0;
+    uint32_t avail, shift;
+    const uint8_t *p = text;
+
+    if (p == 0)
+        return x;
+
+    while (*p != 0xFF && len < 16)
+    {
+        if (*p == 0xF7)
+        {
+            p += 4;             /* F7 00 hi lo = 一个汉字 */
+            need += 12;
+        }
+        else
+        {
+            p += 1;             /* 日文/ASCII 单字节 = 8px */
+            need += 8;
+        }
+        len++;
+    }
+
+    if (x == 16)
+        avail = 56;
+    else if (x == 5)
+        avail = 68;
+    else
+        return x;               /* 双打/连机其他起点不动 */
+
+    if (need <= avail)
+        return x;
+
+    shift = (need - avail + 7u) / 8u;
+    if (shift >= x)
+        return 0;
+    return x - shift;
+}

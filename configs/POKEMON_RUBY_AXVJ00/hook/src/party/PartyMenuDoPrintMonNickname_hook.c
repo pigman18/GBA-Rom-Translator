@@ -56,20 +56,22 @@ uint32_t PartyName_LookupJp(const uint8_t *p)
 
 /* 队伍名字起点动态右对齐（2026-12-05）
  *
- * x 是表 0x0835034C 给出的原起点（tile，8px）：
- *   x==16：右列行 1..5，名字可见区为 tx16..tx23 内沿 = 56px；
- *   x==5 ：左面板首只（双打左栏同起点），名字区约 68px。
- * 宽度按实际字形计：中文 F7 00 hi lo = 12px，日文/ASCII 单字节 = 8px。
- * 不超宽 → 原样返回（2/3/4 字中文名、原版日文/英文名都不动）；
- * 超宽 → 左移最少 tile，让名字右端刚好落进可见区
- * （5 字中文 60px 超 56px → 左移 1 tile）。
- */
+ * x 是表 0x0835034C 给出的原起点（像素，8px 网格）：
+ *   x==16：右列行 1..5。名字右界 = 右侧 HP 标签左缘（171px），
+ *          5 字墨迹 49px，x16 时到 177px 会压 HP → 左移 1 格到 x15（到 169px）；
+ *          4 字及以下（39px → 167px）留在 x16。
+ *   x==5 ：左面板首只（双打左栏同起点）。右界 = 面板红框内线（84px），
+ *          5 字 x5 时到 89px 会压红框 → 左移到 x4（墨迹 32..81，左缘贴精灵右缘、
+ *          右侧离红线 3px）；4 字及以下（79px）不动。
+ * 宽度按实际字形计：中文 F7 00 hi lo 走 Small 9x9 字库，步进 10px、墨迹 9px；
+ * 日文/ASCII 原生字，步进 8px、墨迹 8px（见 include/game.h 三档字形表）。 */
 uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text)
 {
     uint32_t len = 0;
     uint32_t need = 0;
-    uint32_t avail, shift;
+    uint32_t boundary, target;
     const uint8_t *p = text;
+    int last_chinese = 0;
 
     if (p == 0)
         return x;
@@ -79,28 +81,36 @@ uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text)
         if (*p == 0xF7)
         {
             p += 4;             /* F7 00 hi lo = 一个汉字 */
-            need += 12;
+            need += 10;
+            last_chinese = 1;
         }
         else
         {
             p += 1;             /* 日文/ASCII 单字节 = 8px */
             need += 8;
+            last_chinese = 0;
         }
         len++;
     }
 
+    /* 末字只占墨迹：汉字 9px，原生 8px */
+    if (last_chinese)
+        need -= 1;
+
     if (x == 16)
-        avail = 56;
+        boundary = 171;         /* 右侧 HP 标签左缘 */
     else if (x == 5)
-        avail = 68;
+        boundary = 84;          /* 面板红框内线 */
     else
         return x;               /* 双打/连机其他起点不动 */
 
-    if (need <= avail)
+    /* 不超界原样返回（短名、原版日文/英文名都不动） */
+    if (x * 8u + need <= boundary)
         return x;
 
-    shift = (need - avail + 7u) / 8u;
-    if (shift >= x)
-        return 0;
-    return x - shift;
+    /* 超界：右端对齐边界，向左取整到 8px 网格 */
+    target = (boundary - need) / 8u;
+    if (target >= x)
+        return x;
+    return target;
 }

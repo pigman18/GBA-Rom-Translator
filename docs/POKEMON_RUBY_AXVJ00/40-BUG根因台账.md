@@ -1241,7 +1241,7 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 | 12-05 | BUG-31 换位名字残字 | `34c18cd` | ✅ 落子帧与重进帧逐像素全等；待用户实机 |
 | 12-05 | BUG-32 HP 斜杠红点 | `b317bc4` | ✅ 字模避开启用 BG map；红点 0，同帧其余全等；待用户实机 |
 | 12-06 | BUG-33 遇敌后软重置 | `410d353` | ✅ 摘要跳板移到 `0x081B50F0`；`battle_full/20261205T222108_574273` 帧 032/038/052、`_probe_sum_ud/20261205T221920_434644` 帧 048 通过；待用户实机 |
-| 12-06 | BUG-34 红框下移 / 四格黑白 | 未修（仅复现） | 🔧 场景 `battle_sweet_scent.lua` + `battle_sweet_scent_redborder.lua`；红框 112→116、黑白帧 409–416；根因待查 |
+| 12-06 | BUG-34 红框下移 / 四格黑白 | `1e860db` | ✅ `gBattleTextBuff2` 16B 溢出写坏 `gBattle_BG0_Y`(`0xFF3C`)；迁到 `0x0203A000`。产物 `88868F7D…`；两目标场景 + 10 场景回归通过；用户验收后提交 |
 
 ### 工作区状态（交接，2026-12-05 快照）
 
@@ -1333,7 +1333,7 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 
 ---
 
-## 二十七、BUG-34 固定对手香甜气息后战斗菜单红框下移 / 逃跑失败菜单异常（2026-12-06 复现，根因待查）
+## 二十七、BUG-34 固定对手香甜气息后战斗菜单红框下移 / 逃跑失败菜单异常（2026-12-06 定案并修复，commit `1e860db`）
 
 ### 固定对手场景（已实现，v2 修正招式写入时机）
 
@@ -1398,14 +1398,48 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 黑白块区域正是「战斗/背包/宝可梦/逃跑」四格中右列（背包/逃跑）和招式表
   PP 面板共用的那块 BG map；用户看到的「四格变黑/变白」与本次捕获同源。
 
+### 根因（2026-12-06，静态源码 + GDB + 逐帧 VRAM 三证）
+
+- **缓冲定长 16B**：`tools/pokeruby/include/battle_message.h:4` `TEXT_BUFF_ARRAY_COUNT=16`；
+  `battle_message.c:370-373` 的「出招」分支先 `StringCopy(gBattleTextBuff2, gMoveNames[...])`，
+  再 `ChooseTypeOfMoveUsedString(gBattleTextBuff2)` 追加「！」（`battle_message.c:1016`）。
+- **溢出链**：中文 4 字招式名（「甜甜香气」）= 16B，正好填满缓冲；`StringCopy` 把 `FF`
+  写到 `0x030041F0`；追加「！」再写 `3C FF`。`0x030041F0` 就是 `gBattle_BG0_Y`。
+- **动态证据**：GDB watch `PC=0x08004300`（StringCopy 终止符）`r3=0x030041F1`、
+  `r1=0x0958EE09`、`LR=0x0811CC64`；源串 `0x0958EE08 = 3C FF`。
+  逐帧 burst（run `_probe_bug34_blackvram/20261206T040937_341078`，产物 `F6304389…`）：
+  - `ss_bd_01..07`（黑占比 0.527）：`0x030041F0 = 0xFF3C`；
+  - `ss_bd_09..14`（黑占比 0）：`0x030041F0 = 0x0000`；
+  - 两态 BG0 map 完全一致（`0x90/0xB8..0xBD`）、字模 nibble 一致、调色板一致、BG1/2/3
+    在该区全 0 ⇒ 不是字模/贴图被改，是 BG0 被 `0xFF3C` 滚偏。
+- **4px 与黑白的统一解释**：`gBattle_BG0_Y` 的合法值 320(`0x140`) 被写成 `0xFF3C`；
+  9 位滚动取 `0x13C=316`，少滚 4px ⇒ 红框顶边 112→116；继续滚到未初始化 map 行
+  （空 tile 0/1）即黑/白块。**订正**：此前「translated 不隐藏菜单」描述不准确，
+  实际是隐藏用的 Y 值被写坏，菜单没有滚干净。
+
+### 修复（commit `1e860db`）
+
+- 新增 `configs/POKEMON_RUBY_AXVJ00/hook/patches/battle_textbuff2_reloc.asm`：
+  把 `gBattleTextBuff2` 从 `0x030041E0` 重指到 EWRAM 空区 `0x0203A000`
+  （14 帧全零、origin/translated 均 0 处字面量引用；0x40B 足够容纳 4 字名+后缀），
+  全 ROM 23 处 `0x030041E0` 字面量全部替换（产物中旧地址 0 处、新地址 23 处）。
+- 该缓冲只在 `BufferStringBattle` 内构建并即时展开，不与堆、grid diag(`0x0203E000`)、
+  Bag scratch(`0x02038258`) 重叠；不碰全局 `StringCopy`，不改编码协议。
+- 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，33,554,432 B，
+  SHA256 `88868F7DBB0A40DB7C23B1E7684E66DFAD90B2AAD919262E9876FF990D984A3A`。
+
+### 验证（bot 逐帧）
+
+- `battle_sweet_scent/20261206T042431_616598`（560 帧对）：帧 409–416 黑白块消失
+  （除正常战斗转场 002–007 外无黑屏）；12 份 RAM dump 中 `0x030041F0` 无一次 `0xFF3C`；
+  消息「野生的走路草使出了甜甜香气！」完整。
+- `battle_sweet_scent_redborder/20261206T042516_369647`（517 帧对）：translated 红框
+  217–366 顶边 `112`，367 起无红框（菜单隐藏），与 origin 完全一致，4px 下移消失。
+- 回归 10 场景 rc=0：`battle_dialog`、`battle_full`、`pokemon_menu`、`start_menu`、
+  `bag`、`dex`、`options`、`navigator`、`save`、`pc_storage`；抽查战斗帧文字/布局正常。
+
 ### 状态
 
-🔧 两个现象均已捕获（translated-only）：
-- 红框下移：`battle_sweet_scent_redborder/20261206T023408_859263`，
-  translated 帧 217–366 `(0,112)` → 367–517 `(0,116)`，顶边下移 4px；
-  origin 同帧显示香甜气息消息框、菜单隐藏。
-- 四格/菜单区黑白：`battle_sweet_scent/20261206T022526_667445` 帧 409–416；
-  B 推进版 `20261206T022351_702051` 帧 288–416 持续 129 帧。
-根因未定，未改 ROM。下一步：抓下移/黑白窗口的 VRAM/map dump，对比消息框绘制/清理
-是否覆盖菜单 BG map；重点查 translated 为什么不隐藏菜单、菜单 y 锚点为何 +4px。
+✅ 已修（`1e860db`，产物 `88868F7D…`）：红框 112→116 与四格黑白均消失；
+两目标场景逐帧通过，10 场景回归 rc=0；用户验收后提交。
 

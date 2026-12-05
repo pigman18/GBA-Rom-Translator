@@ -248,7 +248,11 @@ class ProbeSession:
                     break
                 except OSError:
                     break
-                regs = gdb.read_regs()
+                try:
+                    regs = gdb.read_regs()
+                except (GdbError, OSError, ValueError) as e:
+                    self.log(f"  read_regs 失败（跳过本次停因）: {e}")
+                    continue
                 pc = (regs.get("r15", 0) & ~1) & 0xFFFFFFFF
 
                 # watchpoint 停因：记一条「谁写的、写成什么」，不占命中计数
@@ -264,7 +268,10 @@ class ProbeSession:
                                  f"PC=0x{pc:08X} LR=0x{regs.get('r14', 0) & ~1:08X}")
                         # 栈回溯：BIOS SWI 包装会盖掉真实调用者（LR 只剩 svc 的返回地址），
                         # 所以把 [sp..sp+128] 里像 ROM 代码的地址都打出来。
-                        self._log_stack_raw(ctx, gdb, regs)
+                        try:
+                            self._log_stack_raw(ctx, gdb, regs)
+                        except (GdbError, OSError, ValueError) as e:
+                            self.log(f"  栈回溯失败: {e}")
                     elif len(self.watch_hits) % 200 == 0:
                         self.log(f"  …watch 已命中 {len(self.watch_hits)} 次")
                     continue

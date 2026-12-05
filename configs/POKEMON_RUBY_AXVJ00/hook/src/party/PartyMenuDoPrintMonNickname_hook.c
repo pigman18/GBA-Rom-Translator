@@ -54,18 +54,55 @@ uint32_t PartyName_LookupJp(const uint8_t *p)
     return MonName_ReverseLookupJp(p);
 }
 
+/* ── 5 字名左移后留下的首字左半格（BUG-31，2026-12-05）──────────────
+ * 名字是 BG0 图块。5 字名被左移一格（右列 x16→15、队长 x5→4）后，
+ * 行内重绘只覆盖新起点右侧的格子，旧首字的左半格留在
+ * (x-1, y) / (x-1, y+1) 两个 map 项上。换入 4 字名时新名从 x 起画，
+ * 这两个格子没人清 → 屏上显示「刺沙漠蜻蜓」。
+ * 实测（_probe_party_swap_residue/20261205T181141_288233，产物 162269da）：
+ *   134 帧（落子后）row3 tx15 ty7/8 = F0DB/F0DC（旧「刺」左半）；
+ *   136 帧（重进队伍）同格 = 0000，名字从 tx16 起画。
+ * 修法：打印前把 (x-1, y..y+1) 写回空白 0。空白值实测就是 0000；
+ * BG0 map 基址从 BG0CNT 现读（实测 0x1E06 → 0x0600F000），不写死。
+ * y 由跳板从调用者栈 [sp] 传入（表 0x0835034C 的字节 y，单位=图块行）。 */
+#define REG_BG0CNT (*(volatile uint16_t *)0x04000008u)
+#define BG_VRAM    ((volatile uint16_t *)0x06000000u)
+
+static void PartyName_ClearCell(uint32_t tx, uint32_t ty)
+{
+    /* BG0CNT bit8-12 = screen base（单位 0x800B），转成 halfword 下标 */
+    uint32_t base = ((REG_BG0CNT >> 8) & 0x1Fu) * 0x400u;
+    BG_VRAM[base + ty * 32u + tx] = 0u;
+}
+
+static void PartyName_ClearLeftover(uint32_t x, uint32_t y)
+{
+    uint32_t tx;
+
+    if (x == 16u)
+        tx = 15u;               /* 右列窗口 tile 原点 tx14，名字起点 tx16 */
+    else if (x == 5u)
+        tx = 4u;                /* 左面板窗口 tile 原点 tx0，名字起点 tx5 */
+    else
+        return;
+
+    PartyName_ClearCell(tx, y);
+    PartyName_ClearCell(tx, y + 1u);
+}
+
 /* 队伍名字起点动态右对齐（2026-12-05）
  *
- * x 是表 0x0835034C 给出的原起点（像素，8px 网格）：
+ * x 是表 0x0835034C 给出的原起点（图块，8px 网格）：
  *   x==16：右列行 1..5。名字右界 = 右侧 HP 标签左缘（171px），
  *          5 字墨迹 49px，x16 时到 177px 会压 HP → 左移 1 格到 x15（到 169px）；
  *          4 字及以下（39px → 167px）留在 x16。
  *   x==5 ：左面板首只（双打左栏同起点）。右界 = 面板红框内线（84px），
  *          5 字 x5 时到 89px 会压红框 → 左移到 x4（墨迹 32..81，左缘贴精灵右缘、
  *          右侧离红线 3px）；4 字及以下（79px）不动。
+ * y 是该行的图块行号，只用于清上一只 5 字名留下的左半格。
  * 宽度按实际字形计：中文 F7 00 hi lo 走 Small 9x9 字库，步进 10px、墨迹 9px；
  * 日文/ASCII 原生字，步进 8px、墨迹 8px（见 include/game.h 三档字形表）。 */
-uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text)
+uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text, uint32_t y)
 {
     uint32_t len = 0;
     uint32_t need = 0;
@@ -75,6 +112,9 @@ uint32_t PartyName_AdjustX(uint32_t x, const uint8_t *text)
 
     if (p == 0)
         return x;
+
+    /* 先清旧 5 字名可能占用的左半格；本次若是 5 字名，随后会原格重画 */
+    PartyName_ClearLeftover(x, y);
 
     while (*p != 0xFF && len < 16)
     {

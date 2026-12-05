@@ -62,6 +62,7 @@
 PartyName_X_Tramp:
     push {r0, r1, r2, r3, lr}       ; [0]=r0 [4]=r1 [8]=r2 [12]=x [16]=lr
     add r0, r3, #0                  ; arg0 = x
+    ldr r2, [sp, #20]               ; arg2 = y（调用者栈顶，单位=图块行）
     ldr r3, =(PartyName_AdjustX | 1) ; arg1 = text 已在 r1
     bl PartyName_via                ; thunk 用 r3 跳到 game.bin
     str r0, [sp, #12]               ; 新 x 写回保存槽

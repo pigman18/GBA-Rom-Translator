@@ -1,17 +1,17 @@
 ; Auto-generated from out/game.map - do not edit
-CreateMonName_Hook equ 0x088026e4
-MonName_HealthboxCopy equ 0x088020a4
-GetMonNickname_Hook equ 0x08802048
-MonName_ForDisplay equ 0x08801f24
-MonName_ReverseLookupJp equ 0x08801fcc
-PlaceholderString_Hook equ 0x08802288
+CreateMonName_Hook equ 0x08802878
+MonName_HealthboxCopy equ 0x08802238
+GetMonNickname_Hook equ 0x088021dc
+MonName_ForDisplay equ 0x088020b8
+MonName_ReverseLookupJp equ 0x08802160
+PlaceholderString_Hook equ 0x0880241c
 MapName_DisplayCellLength equ 0x08800018
 UnusedPrintMonName_Hook equ 0x088002c8
 UnusedPrintDecimalNum_Hook equ 0x088002d4
 SummaryScreen_PrintTrainerMemo_Hook equ 0x088002e0
 SummaryScreen_NameLayoutTiles_Hook equ 0x088002ec
-SummaryPanel_ExtendBg3 equ 0x08803004
-SummaryTask_After equ 0x08803020
+SummaryPanel_ExtendBg3 equ 0x08803198
+SummaryTask_After equ 0x088031b4
 DrawOptionMenuChoice_Hook equ 0x088002f8
 PokeNav_PrintMenuTip_Hook equ 0x08800304
 PokeNav_TrainerEye_FormatListLine_Hook equ 0x08800310
@@ -32,7 +32,7 @@ NickBuf7_Hook equ 0x08800208
 StrEndUnlim equ 0x08800264
 EggNameCopy equ 0x08800280
 PartyMenuDoPrint_Hook equ 0x0880029c
-PartyName_LookupJp equ 0x088022ec
-PartyName_AdjustX equ 0x088022f8
+PartyName_LookupJp equ 0x08802480
+PartyName_AdjustX equ 0x0880248c
 BoxPanel_Name_Entry equ 0x088003b0
 BoxPanel_Row4_Buf equ 0x088003d0

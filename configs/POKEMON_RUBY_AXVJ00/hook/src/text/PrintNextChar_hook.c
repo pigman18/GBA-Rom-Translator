@@ -273,6 +273,50 @@ static uint32_t grid_tile_base(TextPrinter *win)
     return tpl ? *(const uint32_t *)(const void *)(tpl + TPL_TILE_DATA) : 0u;
 }
 
+/* ── BUG-32：字模 tile 不能落在任一启用 BG 的 tilemap 区（2026-12-05）──
+ * 队伍界面 HP 窗口的字模 char base = 0x06004000，而 BG2 map base = 0x06007800
+ * （BG2CNT=0x0F08），map 占 0x7800..0x7FFF，与 char base 的 tile 448..511
+ * （0x1C0..0x1FF）**同一块 VRAM**。第 6 行 HP 斜杠按 band7/col25 落到
+ * t0=0x1E7/0x1E8（0x7CE0/0x7D00），随后 grid_clear_msgbox_area 清 BG2
+ * map 行时把 0x7D06/0x7D0A/0x7D14/0x7D1C 写成空白表项，正好改掉斜杠字模
+ * 的几个像素 → 屏上 8 个红点（值 0x1002/0x0002，palette bank 1 + tile 2）。
+ * 修法：分配/迁址时把与任何启用 BG 的 map 字节区间重叠的 tile 对判为不可用。
+ * 只用 DISPCNT/BGxCNT 现读，不写死地址；map 大小按 CNT bit14-15 折叠。 */
+static uint32_t grid_bg_map_start(unsigned bg)
+{
+    uint16_t cnt = *(volatile uint16_t *)(uintptr_t)(0x04000008u + 2u * bg);
+
+    return 0x06000000u + (uint32_t)(((cnt >> 8) & 0x1Fu) * 0x800u);
+}
+
+static uint32_t grid_bg_map_bytes(unsigned bg)
+{
+    uint16_t cnt = *(volatile uint16_t *)(uintptr_t)(0x04000008u + 2u * bg);
+    unsigned sz = (cnt >> 14) & 3u;
+
+    return (sz == 0u) ? 0x800u : ((sz == 3u) ? 0x2000u : 0x1000u);
+}
+
+static int grid_tiles_overlap_bgmap(uint32_t base, unsigned n, unsigned ntiles)
+{
+    uint32_t a0 = base + 32u * n;
+    uint32_t a1 = a0 + 32u * ntiles;
+    uint16_t dispcnt = *(volatile uint16_t *)(uintptr_t)0x04000000u;
+    unsigned bg;
+
+    for (bg = 0u; bg < 4u; ++bg) {
+        uint32_t m0, m1;
+
+        if (!(dispcnt & (uint16_t)(1u << (8u + bg))))
+            continue;
+        m0 = grid_bg_map_start(bg);
+        m1 = m0 + grid_bg_map_bytes(bg);
+        if (a0 < m1 && m0 < a1)
+            return 1;
+    }
+    return 0;
+}
+
 static uint16_t grid_tilemap_entry(const uint16_t *map, unsigned x, unsigned y)
 {
     return (uint16_t)(map[y * GRID_TILEMAP_W + x] & 0x3FFu);
@@ -495,11 +539,42 @@ static uint16_t grid_tile_find_free(TextPrinter *win, unsigned col,
          n += 2u) {
         if (!grid_tile_free(used, n))
             continue;
+        if (grid_tiles_overlap_bgmap(base, n, 2u))
+            continue;                    /* BUG-32：勿落进 BG map 区 */
         if (grid_tile_is_other_col_natural(win, n, col))
             continue;                    /* 勿抢其它 (band,col) 本征 tile */
         if (grid_cell_points_to(win, col, n))
             return (uint16_t)n;
         if (grid_tile_vram_blank(base, n))
+            return (uint16_t)n;
+    }
+    return 0xFFFFu;
+}
+
+/* BUG-32 专用：本征 tile 落进 BG map 时，找一对**非本征**空 tile。
+ *
+ * 为什么不能用 grid_tile_find_free：它只扫 TB+2 起的偶偏移对（都是某个
+ * (band,col) 的本征槽），而队伍 HP 窗口同一列 8 个 band 的本征槽已被
+ * 6 行 HP 文字全部占用 ⇒ 返回 0xFFFF，斜杠只能留在与 BG2 map 重叠的
+ * 0x1E7/0x1E8。这里改扫 TB+3 起的奇偏移对（公式区永远不用这些对），
+ * 以「tilemap 未引用 + VRAM 全空 + 不与任何 BG map 重叠」为准，
+ * 找到后由 grid_emit 把本格表项指过去，下一帧 grid_cell_points_to 会复用。 */
+static uint16_t grid_tile_find_free_odd(TextPrinter *win, unsigned col,
+                                        const uint32_t *used)
+{
+    uint32_t base = grid_tile_base(win);
+    unsigned n;
+
+    for (n = (unsigned)win_u16(win, WIN_TILE_BASE) + 3u;
+         n + 1u < GRID_TILE_LIMIT; n += 2u) {
+        if (!grid_tile_free(used, n))
+            continue;
+        if (grid_tiles_overlap_bgmap(base, n, 2u))
+            continue;
+        if (grid_cell_points_to(win, col, n))
+            return (uint16_t)n;
+        /* 奇偏移对跨两个原版字槽，两片都要空 */
+        if (grid_tile_vram_blank(base, n) && grid_tile_vram_blank(base, n + 1u))
             return (uint16_t)n;
     }
     return 0xFFFFu;
@@ -511,15 +586,28 @@ static uint16_t grid_tile_find_free(TextPrinter *win, unsigned col,
 static uint16_t grid_tile_resolved(TextPrinter *win, unsigned col, unsigned ncols)
 {
     uint32_t used[GRID_TILE_BITS / 32u];
+    uint32_t base = grid_tile_base(win);
     uint16_t t0 = grid_tile(win, col);
     uint16_t alt;
 
     if (ncols != 1u || win_u8(win, WIN_TEXTMODE) == 2u)
         return t0;
+    /* BUG-32：本征 tile 落在启用 BG 的 map 区时先迁址。map 写入会直接
+     * 改掉字模字节，所以不能走下面的「本格旧 tile 可重用」。 */
+    if (grid_tiles_overlap_bgmap(base, t0, 2u)) {
+        (void)grid_tile_taken(win, col, t0, used);
+        alt = grid_tile_find_free(win, col, used);
+        if (alt != 0xFFFFu && !grid_tiles_overlap_bgmap(base, alt, 2u))
+            return alt;
+        alt = grid_tile_find_free_odd(win, col, used);
+        if (alt != 0xFFFFu)
+            return alt;
+        return t0;                       /* 无安全空位：维持现状 */
+    }
     if (grid_cell_points_to(win, col, t0))
         return t0;                       /* 本格自己的旧 tile，可重用 */
     if (!grid_tile_taken(win, col, t0, used) &&
-        grid_tile_vram_blank(grid_tile_base(win), t0))
+        grid_tile_vram_blank(base, t0))
         return t0;
     alt = grid_tile_find_free(win, col, used);
     return (alt != 0xFFFFu) ? alt : t0;   /* 整段都满：退回纯函数 tile */

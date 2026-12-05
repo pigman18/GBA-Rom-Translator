@@ -40,6 +40,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import time
@@ -257,7 +258,10 @@ class ProbeSession:
 
                 # watchpoint 停因：记一条「谁写的、写成什么」，不占命中计数
                 if isinstance(stop, str) and "watch" in stop:
-                    wa = self.watch_addrs[0] if self.watch_addrs else 0
+                    # mGBA 的 T 包可能带 watch:ADDR；解析它才能区分多地址 watch
+                    _m = re.search(r"watch:([0-9a-fA-F]+)", stop)
+                    wa = (int(_m.group(1), 16) if _m
+                          else (self.watch_addrs[0] if self.watch_addrs else 0))
                     try:
                         cur = int.from_bytes(bytes(gdb.read_mem(wa, 2)), "little")
                     except (GdbError, OSError):
@@ -265,7 +269,13 @@ class ProbeSession:
                     self.watch_hits.append((wa, pc, cur))
                     if len(self.watch_hits) <= 40:
                         self.log(f"\n[WATCH] 0x{wa:08X} <- 0x{cur:04X}  "
-                                 f"PC=0x{pc:08X} LR=0x{regs.get('r14', 0) & ~1:08X}")
+                                 f"PC=0x{pc:08X} LR=0x{regs.get('r14', 0) & ~1:08X} "
+                                 f"r0=0x{regs.get('r0', 0) & 0xFFFFFFFF:08X} "
+                                 f"r1=0x{regs.get('r1', 0) & 0xFFFFFFFF:08X} "
+                                 f"r2=0x{regs.get('r2', 0) & 0xFFFFFFFF:08X} "
+                                 f"r3=0x{regs.get('r3', 0) & 0xFFFFFFFF:08X} "
+                                 f"sp=0x{regs.get('r13', 0) & 0xFFFFFFFF:08X}")
+                        self.log(f"  stop={stop!r}")
                         # 栈回溯：BIOS SWI 包装会盖掉真实调用者（LR 只剩 svc 的返回地址），
                         # 所以把 [sp..sp+128] 里像 ROM 代码的地址都打出来。
                         try:

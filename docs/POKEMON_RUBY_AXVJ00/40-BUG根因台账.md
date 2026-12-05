@@ -1179,24 +1179,53 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 `abd5da7f01db28623f2b723c2d0ea293134bf1a7289b30a45fbfa9f3f096854e`），离线读档
 确认队伍顺序仍是截图 9 的换位前状态；bot 运行全部用副本，未改用户存档。
 
-### BUG-32 第 6 格 HP 斜杠红点（未修，非换位引入）
+### BUG-32 第 6 格 HP 斜杠红点（已修，2026-12-05）
 
 - 现象：队伍界面第 6 行 HP「/」字模上有 8 个红点；与本次换位/名字无关。
-- 已取证（DIAG 构建 run `20261205T174912_261139`）：
-  - 我们 PCS 绘制第 6 行斜杠 tile 488 的 p0 快照是干净的
-    （`0000001f 0000f011`），写后回读 tile 488 也干净；
-  - 最终 tile 488 =
-    `0000001f000002100000020000f00200001f0100021000000200000002000000`
-    （白斜杠 + 红点 `(4,1)(4,2)(4,3)(0,5)(0,6)(0,7)`）；
-  - GDB Z2 @`0x06007D04` 只捕到 3 次 CPU 写：BIOS `CpuFastSet`
-    （LR=`0x081B129A`，值 `0xBBBB/0xF001`）与 game `PC=0x0807915C` 写 0；
-    没有写 `0x02` 的 CPU 写 ⇒ 疑 DMA 或漏捕。
-- 全 ROM 搜索：该脏 tile 原样、其 0/2/14/15 形态、2 像素布局均 0 命中；
-  VRAM 无重复（只有 tile 488 自身）。
-- origin 同存档同格指向共享页 tile 116（白斜杠）；我们引擎只为第 6 行动态分配
-  tile 488，第 1..5 行动态 tile 116/178/302/364 均干净。
-- 下一步二选一：① 找到 DMA 写入源并堵住；② 第 6 行不分配动态 tile，复用页内
-  tile 116 或把该 tile 重定位到不被二次写入的槽。未修，留待后续。
+- 定位（GDB watch + 帧内 map/VRAM 对照）：
+  - 红点在屏幕 `(204,121..123)`、`(200,125..127)`，都落在斜杠格
+    `(tx25,ty15)`；BG0 map 表项 `0xF1E8` → tile 488。
+  - 对 `0x06007D06/0x7D0A/0x7D14/0x7D1C` 下 Z2（4 个红点字节）：
+    命中 `PC=0x08801AF0`（game.bin 内 `grid_clear_msgbox_area` 的清 map 行
+    循环），`LR=0x088014B8`，写入值 `0x1002/0x0002`，
+    `stop='T05watch:06007d06;'`。
+  - 根因：HP 窗模板 `0x081BB43C` 的 `TPL_TILE_DATA=0x06004000`（BG0 char
+    base 0x4000），而 BG2CNT=`0x0F08` → BG2 map base `0x06007800`，
+    占 `0x7800..0x7FFF`，与 char base 的 tile **448..511**（`0x1C0..0x1FF`）
+    是同一块 VRAM。第 6 行 HP 按 band7/col25 落到 `t0=0x1E7/0x1E8`
+    （`0x7CE0/0x7D00`），正好在 BG2 map 里；`grid_clear_msgbox_area` 清
+    BG2 map 行时把 `0x7D06/0x7D0A/0x7D14/0x7D1C` 写成空白表项
+    （tile 2 + palette bank 1）→ 斜杠字模对应像素变成 palette 索引 2（红）。
+  - 旧 DIAG 的「写后回读干净」因此成立：写入当时是干净的，之后 map 清行
+    覆盖；旧 watch `@0x7D04` 只看 2 字节，漏掉了真正的红点字节。
+- 修法（`PrintNextChar_hook.c`）：
+  - 新增 `grid_tiles_overlap_bgmap(base,n,ntiles)`：由 `DISPCNT` 现读启用的
+    BG0..3，按 `BGxCNT` 的 screen base 与 bit14-15 map 大小算字节区间，
+    与 tile 对 `[base+32n, base+32(n+ntiles))` 相交即判不可用。
+  - `grid_tile_resolved`：本征 tile 重叠 map 时先迁址；
+    `grid_tile_find_free` 跳过重叠 tile。
+  - 同列 8 个 band 的本征槽都被 6 行 HP 占用时 find_free 无解，新增
+    `grid_tile_find_free_odd`：扫 `TB+3` 起的奇偏移对（公式区永不使用），
+    要求 tilemap 未引用、两片 VRAM 全空、不与任何 BG map 重叠。
+  - 命中后 map 表项指向安全 tile，BG2 map 的后续写入不再碰字模。
+- 验收（产物 `32567940…`，hook 16,284 B `aea71f70…`）：
+  - `_probe_hp_slash/20261205T193812_187751` 帧 003：纯红像素 **0**；
+    BG0 map (25,15) 由 `0xF1E8` 变 `0xF16F`（tile 0x16F，非本征安全对）。
+  - 与修复前产物同帧（`pokemon_menu/20261205T182046_914330` 帧 014）比较：
+    差异只有 `x200..206 / y121..127` 16 px，其余全等。
+  - `pokemon_menu/20261205T194101_270655`（95 帧对，同 ROM SHA）：
+    队伍帧 014/029/094 与旧产物差异只有斜杠格；摘要/能力页帧 049/050/060/093
+    与旧产物逐像素相同（那里的红色是性别符号，不是本 bug）。
+  - BUG-31 回归 `_probe_party_swap_residue/20261205T193946_257738`：
+    落子帧 134 与重进帧 136 仍逐像素全等，`tx15 ty7/8 = 0000`。
+  - 静态界面 A/B（同存档同场景，新旧产物各跑一次）：
+    `start_menu/20261205T194400_444601` vs `...194421_568553`，
+    **56/56 帧逐像素相同**（`0` 帧差异）。
+  - `battle_dialog` 的两次 A/B 遭遇不同（蛇纹熊 Lv24 vs 雷电兽 Lv26），
+    按 BUG-10 教训不能作像素判据，未采用。
+  - 说明：首版只加 `grid_tile_find_free` 的重叠过滤，因本征槽全被占用而
+    回退 `0x1E7`（同帧仍有红点，run `20261205T193325_205657`）；奇偏移对
+    fallback 才是有效解。
 
 ### 近期已修一览（2026-12-03 → 12-05，供关闭核对）
 
@@ -1209,8 +1238,8 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 | 12-05 | 摘要昵称行恢复中文 | `5e677be` | ✅ 已随三行布局交付 |
 | 12-05 | 队伍五字名动态起点 | `4b5eadb` | ✅ 用户存档 bot 帧 014 逐像素通过 |
 | 12-05 | 队长名 10px 步进右对齐 | `f1494df` | ✅ 5 字墨迹 32..81，红框内线 84 |
-| 12-05 | BUG-31 换位名字残字 | 未提交（本工作区） | 🔧 新产物验证通过，待用户实机 |
-| 12-05 | BUG-32 HP 斜杠红点 | — | ⏳ 未修 |
+| 12-05 | BUG-31 换位名字残字 | `34c18cd` | ✅ 落子帧与重进帧逐像素全等；待用户实机 |
+| 12-05 | BUG-32 HP 斜杠红点 | 未提交（本工作区） | ✅ 字模避开启用 BG map；红点 0，同帧其余全等 |
 
 ### 工作区状态（交接）
 
@@ -1221,9 +1250,14 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 未跟踪：`bot/scenes/.../_probe_party_move.lua`（上一轮两段换位场景）、
   `_probe_party_swap_residue.lua`（本轮截图顺序复现）、`_probe_hp_slash.lua`
   （红点取证，标注不提交）、`docs/.../43-摘要三行布局复盘-20261205.md`。
-- 构建：hook 已用产品配置重编（无 `GRID_DIAG`，15,880 B）；ROM 已重打包为
-  `_translated.gba`（SHA `d270bbeb…`）。旧的 `162269da…` 产物已被覆盖，
-  如需旧产物可用 git HEAD 的 `hook/out/game.bin` 重新打包。
+- 构建：hook 已用产品配置重编（无 `GRID_DIAG`，16,284 B，SHA
+  `aea71f70…`）；ROM 已重打包为 `_translated.gba`（SHA `32567940…`，
+  含 BUG-31+BG32）。BUG-31 版产物 `d270bbeb…` 已备份到
+  `work/_backup/POKEMON_RUBY_AXVJ00_translated_d270bbeb.gba`；更早的
+  `162269da…` 产物已被覆盖，可用 git HEAD 的 `hook/out/game.bin` 重新打包。
+- `bot/gdbprobe.py` 对 watch 停因新增：从 `T05watch:ADDR` 解析命中地址、
+  记录 r0-r3/sp，多地址 watch 不再张冠李戴；本次就是靠它抓到
+  `grid_clear_msgbox_area`。
 - 用户存档 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav`（SHA `abd5da7f…`）
   未改动；所有 bot 运行都用副本。
 

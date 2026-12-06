@@ -18,12 +18,12 @@ local api = L.new()
 
 local ADDR_RNG = 0x03004818
 local WILD = 0x083786D0
-local FIXED_LV13 = 0x01380D0D   -- min=13 max=13 species=312 (Masquerain)
+local FIXED_LV13 = 0x002B0D0D   -- min=13 max=13 species=43 (走路草/Oddish)
 
 L.preamble(api)
 api.shot("overworld")
 
--- 固定 RNG + Route110 land 遇敌表，保证两侧遇到同一只 Lv13 雨翅蛾；
+-- 固定 RNG + Route110 land 遇敌表，保证两侧遇到同一只 Lv13 走路草；
 -- 只用于稳定复现，不伪造战斗画面。
 api.poke{ { addr = ADDR_RNG, width = 4, value = 0x0000AAAA, note = "钉 RNG" } }
 for i = 0, 11 do

@@ -638,6 +638,17 @@ static unsigned fc_arg_count(uint8_t type)
          * 原误当「清窗口/0 参数」，只吃 FC 10 留下 11 00 → 渲染成杂字「5 」。
          * origin 引擎吃满 4 字节故干净。这里按 2 参数跳过。 */
         return 2u;
+    case 0x11u:
+    case 0x12u:
+    case 0x13u:
+    case 0x14u:
+        /* 原版 EXT_CTRL_CODE_*：1 个参数字节。
+         * 血条名字串末尾的 FC 13 37（ALIGN）就在这里；以前 default 返回 0，
+         * 会把参数 0x37 当普通字形画出来。 */
+        return 1u;
+    case 0x15u:
+    case 0x16u:
+        return 0u;
     default:
         return 0u;   /* FC_ESCAPE 的被转义字节留给下一轮当普通 token 计宽 */
     }
@@ -897,6 +908,62 @@ static int grid_is_buffered(TextPrinter *win)
 
     return (win_u8(win, WIN_TEXTMODE) == 2u)
         || (tpl != 0 && win_u32(tpl, TPL_TILEMAP) == 0u);
+}
+
+/* ★ BUG-39 V2：血条名字窗是否超过 6 格（48px）。
+ *
+ * 玩家血条名字区只有 6 格 = 48px；Small 汉字是 9px 墨迹 + 10px 步进，
+ * 5 字名 + 8px 性别 = 58px，自然位置会落到第 7 格（主路径绕到左框）。
+ * 这里只负责判断「10px 宽度 > 48px」；调用方把性别圆整到 cell6，
+ * 再由主路径拷贝 hook 把 cell6 的 dn 片写到原 Lv 格 tile 0x048。
+ *
+ * 判据不按坐标，而是按：
+ *   1) buffered（textMode 2）
+ *   2) WIN_TILE_DATA 落在 eBattleInterfaceGfxBuffer 的名字区
+ *   3) 串首是血条名字前缀 FC 02 02
+ * 这样不会误伤队伍/摘要/菜单等同样用 fontNum=4 的 8px 文本。
+ */
+static int grid_healthbox_name_overflow(TextPrinter *win)
+{
+    uint32_t addr;
+    const uint8_t *text;
+    unsigned i, w, glyphs;
+
+    if (!grid_is_buffered(win))
+        return 0;
+    addr = win_u32(win, WIN_TILE_DATA);
+    if (addr < 0x02000520u || addr >= 0x02000B20u)
+        return 0;
+    text = (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
+    if (!text || text[0] != 0xFCu || text[1] != 0x02u || text[2] != 0x02u)
+        return 0;
+
+    /* 只统计名字 + 性别，最多 6 个字形；末尾 FC 13 37 不参与宽度。 */
+    i = 0u;
+    w = 0u;
+    glyphs = 0u;
+    while (i < 64u && text[i] != 0xFFu && glyphs < 6u) {
+        uint8_t c = text[i];
+
+        if (c == 0xFCu) {
+            i += 2u + fc_arg_count((i + 1u < 64u) ? text[i + 1u] : 0u);
+            continue;
+        }
+        if (c == 0xF7u && i + 1u < 64u && text[i + 1u] == 0u) {
+            w += 10u;
+            i += 4u;
+            ++glyphs;
+            continue;
+        }
+        if (c >= PCS_CTRL_BASE) {
+            ++i;
+            continue;
+        }
+        w += 8u;
+        ++i;
+        ++glyphs;
+    }
+    return w > 48u;
 }
 
 /* =====================================================================
@@ -2596,6 +2663,16 @@ static int grid_ext_ctrl(TextPrinter *win, const uint8_t *text, uint16_t next)
          * 只是误判。这里仅跳过 2 个参数字节，避免残留被当字形渲染。 */
         win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(p + 2u));
         return 2;
+    case 0x11u:
+    case 0x12u:
+    case 0x13u:
+    case 0x14u:
+        /* 原版 0x11..0x14 是带 1 个参数字节的控制码（0x13 = ALIGN）。
+         * 血条名字串末尾的 FC 13 37 就走这里；以前 default 把参数
+         * 0x37 当成普通字形，会在性别后面多画一格/一条线。
+         * 对齐语义（width = max(width, arg)）本引擎不实现，跳过即可。 */
+        win_set_u16(win, WIN_TEXT_INDEX, (uint16_t)(p + 1u));
+        return 2;
     default:
         win_set_u16(win, WIN_TEXT_INDEX, p);
         return 2;
@@ -2764,6 +2841,13 @@ int PrintNextChar_Hook(TextPrinter *win)
                 ? 0u : grid_tm3_wpx(win);
         else
             _pw = grid_width_adv(text, index, _padv, 0);
+
+        /* BUG-39 V2：5 字名（10px 宽度 > 48）时，性别自然落在 x=50，
+         * 会跨 cell6/cell7。这里把它圆整到 cell6 起点 x=48：
+         * 5 字名最后一笔在 x48 结束，性别 48..56 正好占满 cell6，
+         * 不再跨格；主路径再把 cell6 的 dn 片移到原 Lv 格。 */
+        if (c >= 0x20u && _pw > 48u && grid_healthbox_name_overflow(win))
+            _pw = 48u;
 
         grid_draw_pcs(win, c, _pw & 7u, _pw);
     }

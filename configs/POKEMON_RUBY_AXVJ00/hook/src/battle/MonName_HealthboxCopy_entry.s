@@ -138,11 +138,13 @@ MonName_HealthboxCopy_SkipTiler_Hook:
     .type MonName_HealthboxCopy_CopyCells_Hook, %function
 MonName_HealthboxCopy_CopyCells_Hook:
     push {r4, r5, r6, r7, lr}
+    sub  sp, #4
+    str  r6, [sp]                   @ ★ 保存原始 EWRAM 源基址（性别格搬运用）
 
     ldr  r4, =0x0202362F            @ gDisplayedStringBattle + 3
-    movs r5, #0                     @ 汉字计数
+    movs r5, #0                     @ 字形计数（汉字 + 性别）
     movs r6, #0                     @ 字节偏移
-    movs r7, #0                     @ ★ 累计像素宽（BUG-16）
+    movs r7, #0                     @ ★ 10px 累计像素宽（BUG-16）
 
 _Nc_scan:
     ldrb r0, [r4, r6]
@@ -158,12 +160,8 @@ _Nc_scan:
     cmp  r0, #0
     bne  _Nc_plain
     adds r6, #4
-    adds r5, #1                     @ 汉字计 1 个「8px 单位」
-    adds r7, #10                    @ ★ 累计像素宽（BUG-16）
-                                    @   2026-11-25：实测官方汉化版中文 Small
-                                    @   = 字宽9px/pitch10px（两个独立来源验证），
-                                    @   故每字累计 10px，与 game.h 的
-                                    @   CHS_GLYPH_ADVANCE_SMALL(=10) 保持一致。
+    adds r5, #1                     @ 字形计数（汉字 + 性别，最多 6）
+    adds r7, #10                    @ 10px 真实步进；>48px 时性别搬到原 Lv 格
     b    _Nc_scan
 
 _Nc_ctrl:
@@ -180,18 +178,20 @@ _Nc_plain:
     cmp  r0, #0x20                  @ 小于 0x20 是控制/空格，跳过
     blt  _Nc_skip
     adds r7, #8                     @ 单字节字形计 8px
+    adds r5, #1                     @ 性别符号也是字形；r5=6 表示 5 字名 + 性别
 _Nc_skip:
     adds r6, #1
     b    _Nc_scan
 
 _Nc_calc:
-    @ r8 = ceil((汉字数*9 + 符号数*8) / 8)
-    @   用累计像素宽 r7，除以 8 上取整。r7=0 时 r8=0（空名）。
+    @ r7 = 10px 宽度（F7 +10，普通可见字形 +8）。
+    @ 主路径只拷前 6 格；5 字名 + 性别时第 7 格（性别）不在这里拷，
+    @ 由下面的「性别搬到原 Lv 格」直接写 tile 0x048。
     adds r0, r7, #7
-    lsrs r0, r0, #3
-    cmp  r0, #7                     @ 硬上限 7 个单元（名字区已扩到 0x1C0 = 7 单元）
+    lsrs r0, r0, #3                 @ r8 = ceil(w / 8)
+    cmp  r0, #6                     @ 玩家名字区只有 6 格；第 7 格会绕到左框
     ble  _Nc_set
-    movs r0, #7
+    movs r0, #6
 _Nc_set:
     mov  r8, r0
 
@@ -219,6 +219,30 @@ _Nc_blank72:
     blt  _Nc_blank72
     pop  {r4, r5}
 
+    @ ★ BUG-39 V2：5 字名 + 性别（r5=6 且 10px 宽度 > 48）时，
+    @ 渲染端已把性别圆整到 cell6 起点（x=48）。主路径只拷 6 格，
+    @ 这里把 cell6 的 dn 片（性别 8x8 墨迹）直接写到原 Lv 格 tile 0x048。
+    @   tile 0x048 = 0x06010000 + 0x48*32 = 0x06010900（屏幕 x190..197）
+    @   cell6 dn 源 = 原始 r6 基址 + 6*64 + 32 = r10 + 0x1A0
+    cmp  r5, #6
+    bne  _Nc_no_gender_move
+    movs r0, #48
+    cmp  r7, r0
+    ble  _Nc_no_gender_move
+    ldr  r0, [sp]                   @ 原始 EWRAM 源基址
+    ldr  r1, =0x1A0
+    adds r0, r0, r1                 @ 性别 cell6 的 dn 片
+    ldr  r1, =0x06010900            @ tile 0x048 = 原 Lv 格
+    movs r2, #0
+_Nc_move_gender:
+    ldr  r3, [r0, r2]
+    str  r3, [r1, r2]
+    adds r2, #4
+    cmp  r2, #32
+    blt  _Nc_move_gender
+_Nc_no_gender_move:
+
+    add  sp, #4
     pop  {r4, r5, r6, r7}
     pop  {r0}
 
@@ -288,8 +312,8 @@ _Na_scan:
     cmp  r0, #0
     bne  _Na_plain
     adds r6, #4
-    adds r5, #1
-    adds r7, #10                    @ ★ 汉字 10px（2026-11-25 实测官方 pitch=10）
+    adds r5, #1                     @ 字形计数（汉字 + 性别，最多 6）
+    adds r7, #10                    @ 10px 真实步进；5 字名 + 性别时第 7 格为性别
     b    _Na_scan
 
 _Na_ctrl:
@@ -303,15 +327,17 @@ _Na_plain:
     cmp  r0, #0x20
     blt  _Na_skip
     adds r7, #8
+    adds r5, #1                     @ 性别符号也是字形；r5=6 表示 5 字名 + 性别
 _Na_skip:
     adds r6, #1
     b    _Na_scan
 
 _Na_calc:
-    @ r8 = ceil(r7 / 8)，再硬限 7
+    @ r7 = 10px 宽度；敌方名字区有 7 格（56px），保留 7 的硬上限。
+    @ 5 字名 + 性别时渲染端把性别圆整到 cell6，正好落进第 7 格。
     adds r0, r7, #7
-    lsrs r0, r0, #3
-    cmp  r0, #7                     @ 硬上限 7 个单元（名字区已扩到 0x1C0 = 7 单元）
+    lsrs r0, r0, #3                 @ r8 = ceil(w / 8)
+    cmp  r0, #7                     @ 敌方名字区 7 格
     ble  _Na_set
     movs r0, #7
 _Na_set:

@@ -694,6 +694,70 @@ static unsigned grid_phase_adv(const uint8_t *text, uint16_t index, unsigned adv
     return grid_width_adv(text, index, adv, 0) & 7u;
 }
 
+/* 当前文本自己的最大右边界（tilemap 列）。
+ *
+ * BUG-38：背包页的列表和底部说明共用同一个 window/tilemap；说明文字
+ * 在 0xFE 换行时，旧 grid_clear_row_tail 固定清到 32 列，会把右侧列表
+ * 的 tilemap 表项一起清成空白。这里按文本自身的行宽求右边界，清尾只
+ * 清本文本的范围，不碰同一行上的其它窗口/其它文本。
+ *
+ * 行宽口径与 grid_width_adv 一致：F7=adv、PCS=8px、控制码=0px；
+ * 0xFE/0xFB 换行，0xFC 跳过参数，0xFF 结束。 */
+static unsigned grid_text_right(TextPrinter *win, const uint8_t *text,
+                                unsigned adv)
+{
+    unsigned cx = win_u8(win, WIN_CURSOR_X);
+    unsigned line_w = 0u;
+    unsigned max = 0u;
+    unsigned i = 0u;
+
+    if (!text)
+        return GRID_TILEMAP_W;
+
+    while (i < 4096u) {
+        uint8_t c = text[i];
+
+        if (c == 0xFFu)
+            break;
+        if (c == 0xFEu || c == 0xFBu) {
+            unsigned r = cx + ((line_w + 7u) >> 3);
+
+            if (r > max)
+                max = r;
+            line_w = 0u;
+            ++i;
+            continue;
+        }
+        if (c == 0xFCu) {
+            uint8_t type = (i + 1u < 4096u) ? text[i + 1u] : 0u;
+
+            i += 2u + fc_arg_count(type);
+            continue;
+        }
+        if (c == 0xF7u && i + 1u < 4096u && text[i + 1u] == 0u) {
+            line_w += adv;
+            i += 4u;
+            continue;
+        }
+        if (c >= PCS_CTRL_BASE) {
+            ++i;
+            continue;
+        }
+        line_w += CHS_GLYPH_ADVANCE_JP_PX;
+        ++i;
+    }
+
+    {
+        unsigned r = cx + ((line_w + 7u) >> 3);
+
+        if (r > max)
+            max = r;
+    }
+    if (max > GRID_TILEMAP_W)
+        max = GRID_TILEMAP_W;
+    return max;
+}
+
 /* 按窗口字体号选宽度算相位（Small 窗必须用 8，否则整行错位）。
  *
  * ⚠ 这里的分支必须与下方 grid_font_select() 的 advance 选择保持一致。
@@ -1006,7 +1070,7 @@ static int grid_tm3_row_bounds(TextPrinter *win, unsigned row,
 /* 清 [row0,row1] 每一行里、指向本行线性段的表项；其他 tile（框体/图标/
  * 空白）一律不动。start_col 是「本行最后一个字之后的第一列」。 */
 static void grid_clear_rows_tm3(TextPrinter *win, unsigned row0, unsigned row1,
-                                unsigned start_col)
+                                unsigned start_col, unsigned right_col)
 {
     const uint8_t *tpl = win_template(win);
     uint16_t *map;
@@ -1022,7 +1086,7 @@ static void grid_clear_rows_tm3(TextPrinter *win, unsigned row0, unsigned row1,
     for (r = row0; r <= row1 && r < GRID_TILEMAP_W; ++r) {
         if (!grid_tm3_row_bounds(win, r, &lo, &hi))
             continue;
-        for (x = start_col; x < GRID_TILEMAP_W; ++x) {
+        for (x = start_col; x < GRID_TILEMAP_W && x < right_col; ++x) {
             unsigned v = grid_tilemap_entry(map, x, r);
 
             if (v >= lo && v < hi)
@@ -1065,9 +1129,15 @@ static void grid_clear_row_tail(TextPrinter *win, uint16_t ctrl_index)
         unsigned wpx = grid_tm3_wpx(win);
         unsigned start = (unsigned)win_u8(win, WIN_CURSOR_X)
                        + ((wpx + 7u) >> 3);
+        uint8_t fn = win_u8(win, WIN_FONTNUM_REAL);
+        unsigned adv = (fn == 2u || fn == 4u)
+                       ? CHS_GLYPH_ADVANCE_SMALL : CHS_GLYPH_ADVANCE_PX;
+        const uint8_t *text = (const uint8_t *)(uintptr_t)
+            win_u32(win, WIN_TEXT_PTR);
+        unsigned right = grid_text_right(win, text, adv);
 
         ty = grid_cursor_ty(win);
-        grid_clear_rows_tm3(win, ty, ty + 1u, start);
+        grid_clear_rows_tm3(win, ty, ty + 1u, start, right);
         return;
     }
 
@@ -1090,25 +1160,33 @@ static void grid_clear_row_tail(TextPrinter *win, uint16_t ctrl_index)
     if (start + 1u < GRID_TILEMAP_W)
         start += 1u;
 
-    /* 光标右侧：只清「指向公式区」的连续段；遇到非公式区（空白 tile、
-     * 框体装饰 tile、UI 图标）就停。这一条是三次实测收敛出来的：
-     *   · 存档框：col21..25 = 474..478（都在公式区）→ 清；
-     *             col26 起 = 623/625/622（框体装饰）→ 停，装饰不受损。
-     *   · 背包列表：col20 起就是空白 tile 1 → 立刻停，列表不再被误削。 */
-    for (x = start; x < GRID_TILEMAP_W; ++x) {
-        unsigned v0 = grid_tilemap_entry(map, x, ty);
-        unsigned v1 = grid_tilemap_entry(map, x, ty + 1u);
+    {
+        uint8_t fn = win_u8(win, WIN_FONTNUM_REAL);
+        unsigned adv = (fn == 2u || fn == 4u)
+                       ? CHS_GLYPH_ADVANCE_SMALL : CHS_GLYPH_ADVANCE_PX;
+        const uint8_t *text = (const uint8_t *)(uintptr_t)
+            win_u32(win, WIN_TEXT_PTR);
+        unsigned right = grid_text_right(win, text, adv);
 
-        /* 只用上半行（ty）判停：12px 字的**离屏副本**落在 ty+1 行，
-         * 那里的表项会指向公式区之外（实测存档框 r16 col21 = 504），
-         * 拿它判停会导致一格都清不掉。 */
-        if (v0 < arena || v0 >= arena_end)
-            break;                    /* 非公式区：属于框体/UI，停手 */
+        /* 只清到当前文本自己的右边界；同一 tilemap 右侧可能还有
+         * 背包列表等其它文本（BUG-38）。 */
+        if (right > GRID_TILEMAP_W)
+            right = GRID_TILEMAP_W;
+        for (x = start; x < GRID_TILEMAP_W && x < right; ++x) {
+            unsigned v0 = grid_tilemap_entry(map, x, ty);
+            unsigned v1 = grid_tilemap_entry(map, x, ty + 1u);
 
-        grid_tilemap_set(map, x, ty, (uint16_t)blank);
-        /* 下半行只在它确实指向公式区时才一并清，避免误伤离屏副本。 */
-        if (v1 >= arena && v1 < arena_end)
-            grid_tilemap_set(map, x, ty + 1u, (uint16_t)blank);
+            /* 只用上半行（ty）判停：12px 字的**离屏副本**落在 ty+1 行，
+             * 那里的表项会指向公式区之外（实测存档框 r16 col21 = 504），
+             * 拿它判停会导致一格都清不掉。 */
+            if (v0 < arena || v0 >= arena_end)
+                break;                /* 非公式区：属于框体/UI，停手 */
+
+            grid_tilemap_set(map, x, ty, (uint16_t)blank);
+            /* 下半行只在它确实指向公式区时才一并清，避免误伤离屏副本。 */
+            if (v1 >= arena && v1 < arena_end)
+                grid_tilemap_set(map, x, ty + 1u, (uint16_t)blank);
+        }
     }
 }
 
@@ -1134,7 +1212,8 @@ static void grid_clear_msgbox_area(TextPrinter *win, unsigned ty0, unsigned nrow
     /* tm3：按「每一行自己的线性段」清。旧固定区间在 row>=14 时下半片
      * 落到 498 之外，清不到 → 半截假名残留（BUG-24 实测）。 */
     if (grid_is_tm3(win)) {
-        grid_clear_rows_tm3(win, ty0, ty0 + nrows - 1u, 0u);
+        grid_clear_rows_tm3(win, ty0, ty0 + nrows - 1u, 0u,
+                            GRID_TILEMAP_W);
         return;
     }
 
@@ -1219,7 +1298,7 @@ static void grid_clear_page_start(TextPrinter *win)
             if (grid_row_has_tm3(map, r, win))
                 return;
         }
-        grid_clear_rows_tm3(win, ty, ty + 3u, 0u);
+        grid_clear_rows_tm3(win, ty, ty + 3u, 0u, GRID_TILEMAP_W);
         return;
     }
 

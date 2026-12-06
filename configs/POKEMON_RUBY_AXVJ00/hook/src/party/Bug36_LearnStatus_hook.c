@@ -13,7 +13,8 @@
  *   - 日版描述符表 0x083506F6，14B/组；组 10=0x8C / 组 11=0x9A / 组 12=0xA8
  *
  * ═══ 本 hook 的边界 ═══
- * - 只接 0x8C / 0x9A / 0xA8 三个 offset；其它 offset 由 entry.s 重放原函数。
+ * - 只接 0x00 / 0x8C / 0x9A / 0xA8 四个 offset；其它 offset 由 entry.s 重放原函数。
+ *   0x00 = 进化石/道具用的「つかえません」描述符（BUG-37）。
  * - 用现有 Small 中文字库（ADDR_FONT_CHS_SMALL）画 4 个 8px 字；
  *   不生成新字模、不改文本引擎、不覆盖原描述符共享 tile。
  * - 文本/指针来自 patches/bug36_learn_status.asm：
@@ -22,12 +23,15 @@
  * ═══ 绘制几何（实测）═══
  * - 原状态块：BG0 charBase=1（0x06004000），map 0x0600F000；
  *   7 列 × 2 行；原字色 nibble 1=白 / 2=灰。
- * - 新 tile 区：0x1A0..0x1BD（30 个 tile）。学习列表帧实测：
+ * - tile 区：0x1A0..0x1BD（30 个 tile，3 个标签块）。学习列表/雷之石帧实测：
  *     BG0 map 引用 0 次、30 个 tile 内容全 0；
  *     避开 Lv/性别 0x14C..0x151、状态图标 0x18C..0x19B、
  *     底部提示 0x159..0x160、文本 arena 0xD7..0x14B。
  * - 每标签 4 字 × 10px = 40px，占 5 列 × 2 行 = 10 tile；
  *   居中于 7 列块：相对列 1..5（像素 x=8..47）。
+ *   4 个标签：0x8C/0x9A/0xA8 + BUG-37 的 0x00（不能使用）。
+ *   offset 0 复用 tile 块 0（0x1A0..0x1A9）：雷之石队伍列表只出现
+ *   offset 0，学习列表只出现 0x8C/0x9A/0xA8，两者不同屏，可安全复用。
  * - Small 字库墨迹 x0..9 / y6..15；15→调色板 1（白）、14→2（灰）。
  */
 #include <stdint.h>
@@ -160,18 +164,33 @@ static void bug36_draw_label(volatile uint16_t *map, uint32_t tile_base,
 uint32_t Bug36_LearnStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
                              uint32_t isDouble)
 {
-    uint32_t idx;
+    uint32_t label_idx;
+    uint32_t tile_idx;
     uint32_t map_addr;
     uint16_t bg0cnt;
     const uint8_t *tokens;
     const uint8_t *glyphs[BUG36_LABEL_CHARS];
 
     if (descriptorOffset == 0x8Cu)
-        idx = 0u;
+    {
+        label_idx = 0u;
+        tile_idx = 0u;
+    }
     else if (descriptorOffset == 0x9Au)
-        idx = 1u;
+    {
+        label_idx = 1u;
+        tile_idx = 1u;
+    }
     else if (descriptorOffset == 0xA8u)
-        idx = 2u;
+    {
+        label_idx = 2u;
+        tile_idx = 2u;
+    }
+    else if (descriptorOffset == 0x00u)
+    {
+        label_idx = 3u;
+        tile_idx = 0u;      /* 复用块 0：offset 0 与 0x8C/0x9A/0xA8 不同屏 */
+    }
     else
         return 0u;
 
@@ -186,14 +205,14 @@ uint32_t Bug36_LearnStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
     if (((bg0cnt >> 2) & 3u) != 1u)
         return 0u;
 
-    tokens = BUG36_LABEL_PTRS[idx];
+    tokens = BUG36_LABEL_PTRS[label_idx];
     if ((uintptr_t)tokens < 0x08000000u || (uintptr_t)tokens >= 0x08800000u)
         return 0u;
     if (!bug36_prepare_glyphs(tokens, glyphs))
         return 0u;
 
     bug36_draw_label((volatile uint16_t *)(uintptr_t)map_addr,
-                     BUG36_TILE_BASE + idx * BUG36_TILE_STRIDE,
+                     BUG36_TILE_BASE + tile_idx * BUG36_TILE_STRIDE,
                      glyphs);
     return 1u;
 }

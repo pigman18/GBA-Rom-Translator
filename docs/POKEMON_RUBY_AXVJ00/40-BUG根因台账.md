@@ -1567,7 +1567,7 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
   环境限制，不是本轮 ROM 回归。
 - 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`（标准路径），
   SHA256 `EC1E1AA5EB0A14145C308283A58B40DA9FC69B7EB8AE9A0948B10F1FA8A6730D`。
-- 提交：工作区改动，待用户确认后 commit/push。
+- 提交：`50dc76d`（本地，未 push；BUG-37 为其后的工作区改动）。
 
 ### 途中事故（本轮真实构建/验证）
 
@@ -1581,3 +1581,47 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
    `game_addrs.asm` 源中；已补 `TeListNeedBlank equ 0x0203FF8C` 并重新生成。
 4. `build.bat` 两条 `;` 批处理注释会在构建时被 cmd 当命令执行；
    改为 `rem`，构建输出干净。
+
+
+## 三十、BUG-37 进化石队伍列表 `つかえません` 未汉化（2026-12-06 已修并验收）
+
+### 现象
+
+使用雷之石后进入「要对哪只宝可梦使用？」队伍列表，不可使用的宝可梦行右侧
+仍显示 `つかえません`；伊布（species 133）兼容，无该描述符。
+
+### 根因（2026-12-06，静态源码 + 动态场景双证）
+
+- 进化石使用后的队伍列表走美版 `tools/pokeruby/src/pokemon_menu.c` 的
+  `sub_808AF20`：对蛋或 `GetEvolutionTargetSpecies` 不匹配的宝可梦调用
+  `DrawMonDescriptorStatus(i, 0x00)`，与 BUG-36 是同一预渲染描述符路径。
+- 日版描述符表 `0x083506F6` 的组 0（offset `0x00`）就是 `つかえません`
+  （7×2 tile），不是 `PrintNextChar` 文本串；BUG-36 hook 只接
+  `0x8C/0x9A/0xA8`，offset 0 由 entry 重放，故一直是日文。
+- 伊布（species 133）可被雷之石进化，`sub_808AF20` 不调用该描述符，
+  状态区保持空；其余不可用行显示 `つかえません`。
+
+### 修复手段
+
+- 同一 `DrawMonDescriptorStatus` hook 增加 offset `0x00`；
+  `patches/bug36_learn_status.asm` 第 4 个标签 `不能使用`
+  （`F7 00 01 D6 / 09 D2 / 0B F5 / 0F 71`）。
+- 复用 tile 块 `0x1A0..0x1A9`：offset 0 与 `0x8C/0x9A/0xA8` 不同屏，
+  可安全共用；不覆盖原描述符共享 tile。
+- 首版把 offset 0 写到新 tile `0x1BE..0x1C7`，队伍列表顶部 UI 出现棋盘花屏；
+  改用 `0x1A0` 后消失。场景 `bug37_stone_party.lua` 保留为回归。
+
+### 验证（2026-12-06，产物 `9D15802A…`）
+
+- 场景：`bot/scenes/POKEMON_RUBY_AXVJ00/bug37_stone_party.lua`；
+  更新主存档副本 `work/_bug37_user_test.sav`
+  （SHA `D6DDD96C…`，MauvilleCity 22:6）→ Items → DOWN 18 雷之石（item 96）
+  → A → A 使用 → 队伍列表。
+- run `bug37_stone_party/20261206T130759_897856`：
+  translated 007 显示 `不能使用`（左侧 ODDISH + 右侧不可用行），
+  伊布行无描述符，顶部 UI 正常；origin 同帧为 `つかえません`。
+- BUG-36 回归：`bug36_learn_tm24/20261206T130816_926571` 同产物仍
+  `不能学习 / 可以学习`。
+- 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，
+  SHA256 `9D15802A0109C7B5544591A19100DBC75646F0E315238FBAB8E045856FFB2B5D`。
+- 用户已实机验收；提交见 git log（本轮 BUG-37 commit + 紧随的文件命名重命名 commit）。

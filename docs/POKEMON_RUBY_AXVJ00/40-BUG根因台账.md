@@ -1509,7 +1509,7 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 ✅ 已修并验收（commit `5c3718f`，产物 `_new` `F9D4513B…`）。标准产物名当前是
 `POKEMON_RUBY_AXVJ00_translated_new.gba`；用户关闭 mGBA 后可改回标准名。
 
-## 二十九、BUG-36 技能学习列表状态文本未汉化（2026-12-06 新增，待修）
+## 二十九、BUG-36 技能学习列表状态文本未汉化（2026-12-06 已修并验收）
 
 ### 现象（用户截图，2026-12-06）
 
@@ -1517,7 +1517,67 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 `おぼえられる！`（可学）/ `おぼえられない`（不可学）仍是日文；
 底部「要让哪只宝可梦学习？」和按钮「もどる」等其余文本已是中文。
 
-### 状态
+### 根因（2026-12-06，静态反汇编 + 动态 GDB watch 双证）
 
-🔧 待修，根因待查。修复/验收前不写根因；定位线索只保留在会话/work 草稿。
+- 状态文本不是 `PrintNextChar` 的字符串。美版源码
+  `tools/pokeruby/src/pokemon_menu.c:933 sub_808AE8C` 在 TM/HM 学习列表里按条件
+  调 `DrawMonDescriptorStatus(i, 0x8C/0x9A/0xA8)`；渲染入口是
+  `tools/pokeruby/src/party_menu.c:1129`。
+- 它从预渲染描述符表取 7×2 个 tile 号直接写 BG0 map；源码注释原文：
+  `Descriptor texts are things like "ABLE", "NOT ABLE", "LEARNED", etc.`
+- 日版等价函数入口 `0x08068EB8`；描述符表 `0x083506F6`，14 字节/组
+  （7 字节上行 + 7 字节下行），组 10=`0x8C` / 组 11=`0x9A` / 组 12=`0xA8`；
+  tile 基偏移 `0x10C`；map 指针表 `0x0835058C`；`IsDoubleBattle=0x0807593C`。
+- 文本搜索反证：`おぼえられる！` 的 JP PCS 编码在原版/产物均 0 命中；
+  `おぼえられない` 只在 `0x083EA3D0`（战斗兼容性消息，`texts.json` 条目 3410），
+  不是学习列表标签。
+- 动态 watch（run `bug36_learn_tm24/20261206T052200_386400`）：
+  `0x0600F06C <- 0x0137 PC=0x08068EF4 r1=0x9A`、
+  `0x0600F0AC <- 0x0147 PC=0x08068F00 r1=0x3B`；证明 0x9A 组直接写 map。
 
+### 修复手段（2026-12-06）
+
+- 入口：`0x08068EB8` 8 字节跳板 → `Bug36_LearnStatus_Hook`
+  （`src/party/Bug36_LearnStatus_entry.s`）；非目标 offset 重放原函数前 4 条
+  并回 `0x08068EC0`；目标 offset 先调 `IsDoubleBattle` 再进 C。
+- 主渲染：`src/party/Bug36_LearnStatus_hook.c` 只接 `0x8C/0x9A/0xA8`，
+  用现有 Small 字库（`0x09100000`）画 4 字 × 10px，写入 BG0 charBase=1
+  的空闲 tile `0x1A0..0x1BD`（30 tile）；字色 15/14 → bank0 的 1（白）/2（灰）。
+- 文本/指针：`patches/bug36_learn_status.asm` 在 origin 8MB 尾部 `0xFF` 空洞
+  `0x087FFF00` 注入 3 个标签指针 + 3×4 个 `F7 00 hi lo`：
+  `可以学习` / `不能学习` / `已经学会`。
+- 不改文本引擎、不新起字库/预渲染资产管线、不碰存档。
+
+### 验证（2026-12-06，产物 `EC1E1AA5…`）
+
+- TM37/TM24/TM34 三个场景 `learn_party` 逐帧：
+  `bug36_learn_move/20261206T061713_629420`、
+  `bug36_learn_tm24/20261206T061730_091896`、
+  `bug36_learn_tm34/20261206T061745_474301`；
+  右侧显示 `可以学习/不能学习`，底部提示/宝可梦名中文。
+- `0xA8` 案例：HM01 居合斩（`LEARN_TM_DOWN=12`）run
+  `bug36_learn_move/20261206T061855_755006`，蛇纹熊行显示 `已经学会`。
+- 旧/新同场景 `learn_party` 逐像素 diff bbox `(24,11)-(232,96)`，
+  只覆盖五行状态文本区（含左侧 ODDISH 状态），其余区域 0 变化。
+- 回归：`start_menu`/`pokemon_menu`/`bag`/`dex`/`options`/`navigator`/`save`
+  全部跑完；`battle_sweet_scent` 560 帧战斗菜单/文本正常，无软重置/黑白块；
+  进化石探针 `_probe_bug36_stone` 验证 offset 0 原函数重放（仍 `つかえません`，不崩）。
+- 未完成：`battle_dialog` 场景硬编码 Route118 `(68,7)`，当前存档在 Route110
+  `(4,41)`，`hunt` 未遇敌；`pc_storage` 缺 `pc_warp.sav`。两者均为场景/存档
+  环境限制，不是本轮 ROM 回归。
+- 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`（标准路径），
+  SHA256 `EC1E1AA5EB0A14145C308283A58B40DA9FC69B7EB8AE9A0948B10F1FA8A6730D`。
+- 提交：工作区改动，待用户确认后 commit/push。
+
+### 途中事故（本轮真实构建/验证）
+
+1. 第一次无改动基线用仓库 `configs/.../tiles` 的 3 组图，SHA `9A75170A…`
+   与当前 `20E65AD9…` 不一致；逐字节定位仅 `0x087EE9C8` 类型图标压缩区不同。
+   处置：用 `tiles_patcher export --preset type_icons` 从当前产物导出精确图，
+   重组 `work/_tiles3` 后基线精确复现 `20E65AD9…`。
+2. `patches/bug36_learn_status.asm` 首版 `.org Bug36_LabelPtrs` 与同名标签
+   冲突，armips 报 `Parse error '0x087FFF00'`；把标签改名 `Bug36_LabelTable`。
+3. 重新生成 `game.h` 时发现旧手工宏 `ADDR_TE_LIST_NEED_BLANK` 不在
+   `game_addrs.asm` 源中；已补 `TeListNeedBlank equ 0x0203FF8C` 并重新生成。
+4. `build.bat` 两条 `;` 批处理注释会在构建时被 cmd 当命令执行；
+   改为 `rem`，构建输出干净。

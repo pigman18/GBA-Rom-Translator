@@ -13,13 +13,13 @@
  * Do not edit by hand. Change the address in game_addrs.asm; `; C:` marker
  * on the equ line sets the ADDR_* macro name. */
 #define ADDR_BATTLE_IF_GFX                 0x02020004u
+#define ADDR_BUG36_LABEL_PTRS              0x087FFF00u
 #define ADDR_CALL_VIA_R2                   0x081B12DCu
 #define ADDR_CHS_PITCH_CTRL                0x0203FF80u
 #define ADDR_CHS_PITCH_SLOTS               0x0203FF90u
-/* 训练家之眼：详情退回后 ListRedraw 需 Blank 右栏（1=待清） */
-#define ADDR_TE_LIST_NEED_BLANK            0x0203FF8Cu
 #define ADDR_COPY_GLYPH_1BPP_4BPP          0x08003830u
 #define ADDR_COPY_GLYPH_2BPP_4BPP          0x080038A0u
+#define ADDR_DESC_MAP_PTRS                 0x0835058Cu
 #define ADDR_DEX_TEXT_UNKNOWN_POKE         0x083E9688u
 #define ADDR_DRAW_INITIAL_DOWN_ARROW       0x08003F4Cu
 #define ADDR_DRAW_INITIAL_DOWN_ARROW_BODY  0x08003DACu
@@ -50,6 +50,7 @@
 #define ADDR_STRING_FILL                   0x080046F8u
 #define ADDR_SUMMARY_PRINT_TRAINER_MEMO    0x0809D03Cu
 #define ADDR_TEXT_CLEAR_WINDOW             0x08003BA8u
+#define ADDR_TE_LIST_NEED_BLANK            0x0203FF8Cu
 #define ADDR_UPDATE_TILEMAP                0x080036DCu
 // <<<GEN_ADDR_END>>>
 /*

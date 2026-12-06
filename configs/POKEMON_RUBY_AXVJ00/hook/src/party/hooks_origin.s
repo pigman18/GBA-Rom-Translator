@@ -90,3 +90,20 @@ PartyName_via:
 .org 0x081B5100
 EggNameChs:
     .db 0xF7, 0x00, 0x02, 0xEE, 0xFF
+
+; -----------------------------------------------------------------------------
+; BUG-36: TM/HM 学习列表状态描述符（2026-12-06）
+; DrawMonDescriptorStatus @ 0x08068EB8
+;   前 8 字节被跳板覆盖：
+;     0x08068EB8 B5F0 push {r4,r5,r6,r7,lr}
+;     0x08068EBA 1C04 adds r4,r0,#0
+;     0x08068EBC 0624 lsls r4,r4,#24
+;     0x08068EBE 0E24 lsrs r4,r4,#24
+;   非目标 offset 由 entry.s 重放后回 0x08068EC0。
+; -----------------------------------------------------------------------------
+.org DrawMonDescriptorStatus
+    .dh 0x4B00
+    .dh 0x4718
+.org DrawMonDescriptorStatus + 4
+    .dh (Bug36_LearnStatus_Hook | 1) & 0xFFFF
+    .dh ((Bug36_LearnStatus_Hook | 1) >> 16) & 0xFFFF

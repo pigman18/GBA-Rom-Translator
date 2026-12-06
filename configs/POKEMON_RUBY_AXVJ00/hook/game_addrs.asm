@@ -160,3 +160,16 @@ UpdateNickInHealthbox_Alt2_Pool        equ 0x08042620
 
 ; --- HW / lib ---
 CpuSet                                 equ 0x081B1294
+
+; --- BUG-36: TM/HM 学习列表状态描述符（2026-12-06） ---
+; DrawMonDescriptorStatus: 日版 0x08068EB8（美版 party_menu.c:1129 同构）
+; gDescriptorMapPtrs: 函数字面量 0x0835058C（单打 0..5 / 双打 6..11）
+; IsDoubleBattle: 0x0807593C（函数内 bl；符号表标 UNVERIFIED，已反汇编核对）
+; Bug36_LabelPtrs: origin 8MB 尾部 0xFF 空洞 0x087FFF00（60B 文本/指针表）
+DrawMonDescriptorStatus               equ 0x08068EB8
+gDescriptorMapPtrs                    equ 0x0835058C  ; C: ADDR_DESC_MAP_PTRS
+IsDoubleBattle                        equ 0x0807593C
+Bug36_LabelPtrs                       equ 0x087FFF00  ; C: ADDR_BUG36_LABEL_PTRS
+
+; 训练家之眼：详情退回后 ListRedraw 需 Blank 右栏（旧 game.h 手工宏，补入源）
+TeListNeedBlank                       equ 0x0203FF8C  ; C: ADDR_TE_LIST_NEED_BLANK

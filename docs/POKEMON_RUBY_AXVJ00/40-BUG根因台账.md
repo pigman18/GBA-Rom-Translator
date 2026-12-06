@@ -1688,3 +1688,40 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 用户已实机验收；修复 commit `7dd1cc1`（文档 SHA 补记紧随）。
 - 记录/场景 commit：`115bd4c`；关联 §十二 BUG-27 的「滚动残字」旧案仅作背景，
   本次根因是行尾清边界过宽，不是再次按 bag 加 if。
+
+## 三十二、BUG-39 战斗血条性别符号错位（2026-12-06 已复现，待修）
+
+### 现象
+
+用户实机截图：战斗主菜单底部显示 `ODDISH要怎么做？`，右下我方名字 `ODDISH`，
+疑似汉化漏译。要求先与 origin 同帧对比。
+
+### 复现
+
+- 专属存档：`bot/scenes/POKEMON_RUBY_AXVJ00/saves/bug39_oddish_name.sav`
+  SHA256 `EA0B13C7CD8944B4EB28FA04DEFEA01E3E2DD0944A720AB8436F9D46FFBF38BF`；
+  由新主存档 `roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav`
+  （SHA `8C65FAD4…`）用 `bot/tools/savedit.py --map 0:25 --pos 4:41` 生成。
+- 场景：`bot/scenes/POKEMON_RUBY_AXVJ00/bug39_oddish_name.lua`；
+  固定 Route110 land 表为 0x138 物种、Lv13，RNG 0xAAAA，跑 `hunt UP`。
+- run：`work/POKEMON_RUBY_AXVJ00/bot/bug39_oddish_name/20261206T142536_267138`
+  （translated/origin 各 86 帧，产物 `E0FC9C0A…`）。
+
+### 逐像素对照（073，240×160）
+
+- translated：蓝色性别像素 bbox `(127,88)-(131,94)`，在名字框左侧；
+  符号上方还有一条残留横线。
+- origin：蓝色性别像素 bbox `(183,80)-(187,86)`，在 `ODDISH` 之后；
+  无残留横线。
+- `ODDISH` 本身是存档昵称，origin 同显；问题不是昵称漏译，而是血条
+  名字/性别格的复制路径：6 个拉丁字占满 6 格后，第 7 格性别符号的
+  复制目标/清格不正确，留下左侧旧符号与上方横线。
+
+### 已试与状态
+
+- 试过把 `NickCopyCells`/`NickCopyCellsAlt` 的扫描上限 6→7；性别仍在
+  左侧，残留未消，说明不是单纯“少数一格”；已回退，标准产物恢复
+  `E0FC9C0A…`。
+- **已复现，待修；根因未最终定案**。下一步围绕血条名字区 6/7 格、
+  第二段 EWRAM→VRAM 复制目标与 0x2B 清格路径取证。
+- 场景/专属 sav 按新规则只本地提交，不 push。

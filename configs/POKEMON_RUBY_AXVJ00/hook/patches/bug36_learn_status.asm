@@ -1,8 +1,8 @@
 ; =============================================================================
-; [BUG-36] TM/HM 学习队伍列表状态文本（patch 注入的文本/指针）
+; [BUG-36/37] 队伍列表状态描述符文本（TM/HM 学习 + 进化石；patch 注入文本/指针）
 ; -----------------------------------------------------------------------------
 ; 这部分不是普通文本串：DrawMonDescriptorStatus（日版 0x08068EB8）从预渲染
-; 描述符表取 7×2 tile 号直接写 BG0 map。hook（src/party/Bug36_LearnStatus_*）
+; 描述符表取 7×2 tile 号直接写 BG0 map。hook（src/party/DrawMonDescriptorStatus_*）
 ; 负责主渲染；本 patch 只提供 hook 读取的标签指针与 F7 文本。
 ;
 ; 地址 0x087FFF00：origin 8MB 尾部连续 0xFF 空洞（当前产物同区也全 0xFF），

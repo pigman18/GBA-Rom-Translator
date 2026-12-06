@@ -1537,15 +1537,15 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 
 ### 修复手段（2026-12-06）
 
-- 入口：`0x08068EB8` 8 字节跳板 → `Bug36_LearnStatus_Hook`
-  （`src/party/Bug36_LearnStatus_entry.s`）；非目标 offset 重放原函数前 4 条
+- 入口：`0x08068EB8` 8 字节跳板 → `DrawMonDescriptorStatus_Hook`
+  （`src/party/DrawMonDescriptorStatus_entry.s`）；非目标 offset 重放原函数前 4 条
   并回 `0x08068EC0`；目标 offset 先调 `IsDoubleBattle` 再进 C。
-- 主渲染：`src/party/Bug36_LearnStatus_hook.c` 只接 `0x8C/0x9A/0xA8`，
+- 主渲染：`src/party/DrawMonDescriptorStatus_hook.c` 只接 `0x8C/0x9A/0xA8`，
   用现有 Small 字库（`0x09100000`）画 4 字 × 10px，写入 BG0 charBase=1
   的空闲 tile `0x1A0..0x1BD`（30 tile）；字色 15/14 → bank0 的 1（白）/2（灰）。
 - 文本/指针：`patches/bug36_learn_status.asm` 在 origin 8MB 尾部 `0xFF` 空洞
-  `0x087FFF00` 注入 3 个标签指针 + 3×4 个 `F7 00 hi lo`：
-  `可以学习` / `不能学习` / `已经学会`。
+  `0x087FFF00` 注入 4 个标签指针 + 4×4 个 `F7 00 hi lo`：
+  `可以学习` / `不能学习` / `已经学会`（BUG-36），`不能使用`（BUG-37 追加）。
 - 不改文本引擎、不新起字库/预渲染资产管线、不碰存档。
 
 ### 验证（2026-12-06，产物 `EC1E1AA5…`）
@@ -1622,6 +1622,10 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
   伊布行无描述符，顶部 UI 正常；origin 同帧为 `つかえません`。
 - BUG-36 回归：`bug36_learn_tm24/20261206T130816_926571` 同产物仍
   `不能学习 / 可以学习`。
+- 重命名后回归（2026-12-06）：
+  `bug37_stone_party/20261206T132134_851743` 仍 `不能使用`、伊布行空、顶部正常；
+  `bug36_learn_tm24/20261206T132157_443340` 仍 `不能学习 / 可以学习`；
+  `game.bin` 字节不变（`ac502545…`），标准产物仍 `9D15802A…`。
 - 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，
   SHA256 `9D15802A0109C7B5544591A19100DBC75646F0E315238FBAB8E045856FFB2B5D`。
-- 用户已实机验收；提交见 git log（本轮 BUG-37 commit + 紧随的文件命名重命名 commit）。
+- 用户已实机验收；BUG-37 commit `a893f9d`，随后文件命名重命名 commit。

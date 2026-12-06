@@ -36,11 +36,11 @@ Discarded input sections
                 0x00000000       0x2a out\obj/PartyMenuDoPrintMonNickname_hook.o
  .ARM.attributes
                 0x00000000       0x20 out\obj/PartyMenuDoPrintMonNickname_entry.o
- .comment       0x00000000       0x46 out\obj/Bug36_LearnStatus_hook.o
+ .comment       0x00000000       0x46 out\obj/DrawMonDescriptorStatus_hook.o
  .ARM.attributes
-                0x00000000       0x2a out\obj/Bug36_LearnStatus_hook.o
+                0x00000000       0x2a out\obj/DrawMonDescriptorStatus_hook.o
  .ARM.attributes
-                0x00000000       0x20 out\obj/Bug36_LearnStatus_entry.o
+                0x00000000       0x20 out\obj/DrawMonDescriptorStatus_entry.o
  .ARM.attributes
                 0x00000000       0x20 out\obj/UnusedPrintMonName_entry.o
  .comment       0x00000000       0x46 out\obj/UnusedPrintMonName_hook.o
@@ -135,8 +135,8 @@ LOAD out\obj/StrEndUnlim_entry.o
 LOAD out\obj/EggNameCopy_entry.o
 LOAD out\obj/PartyMenuDoPrintMonNickname_hook.o
 LOAD out\obj/PartyMenuDoPrintMonNickname_entry.o
-LOAD out\obj/Bug36_LearnStatus_hook.o
-LOAD out\obj/Bug36_LearnStatus_entry.o
+LOAD out\obj/DrawMonDescriptorStatus_hook.o
+LOAD out\obj/DrawMonDescriptorStatus_entry.o
 LOAD out\obj/UnusedPrintMonName_entry.o
 LOAD out\obj/UnusedPrintMonName_hook.o
 LOAD out\obj/UnusedPrintDecimalNum_entry.o
@@ -192,8 +192,8 @@ LOAD out\obj/BoxPanel_Name_hook.o
                 0x08800280                EggNameCopy
  .text          0x0880029c       0x2c out\obj/PartyMenuDoPrintMonNickname_entry.o
                 0x0880029c                PartyMenuDoPrint_Hook
- .text          0x088002c8       0x54 out\obj/Bug36_LearnStatus_entry.o
-                0x088002c8                Bug36_LearnStatus_Hook
+ .text          0x088002c8       0x54 out\obj/DrawMonDescriptorStatus_entry.o
+                0x088002c8                DrawMonDescriptorStatus_Hook
  .text          0x0880031c        0xc out\obj/UnusedPrintMonName_entry.o
                 0x0880031c                UnusedPrintMonName_Hook
  .text          0x08800328        0xc out\obj/UnusedPrintDecimalNum_entry.o
@@ -244,8 +244,8 @@ LOAD out\obj/BoxPanel_Name_hook.o
  .text          0x08802404       0xc4 out\obj/PartyMenuDoPrintMonNickname_hook.o
                 0x08802404                PartyName_LookupJp
                 0x08802410                PartyName_AdjustX
- .text          0x088024c8      0x250 out\obj/Bug36_LearnStatus_hook.o
-                0x088024c8                Bug36_LearnStatus_C
+ .text          0x088024c8      0x250 out\obj/DrawMonDescriptorStatus_hook.o
+                0x088024c8                DrawMonDescriptorStatus_C
  .text          0x08802718      0x108 out\obj/UnusedPrintMonName_hook.o
                 0x08802768                UnusedPrintMonName_hook_C
  .text          0x08802820      0x24c out\obj/UnusedPrintDecimalNum_hook.o
@@ -310,8 +310,8 @@ LOAD out\obj/BoxPanel_Name_hook.o
  .data          0x0880412c        0x0 out\obj/EggNameCopy_entry.o
  .data          0x0880412c        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
  .data          0x0880412c        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
- .data          0x0880412c        0x0 out\obj/Bug36_LearnStatus_hook.o
- .data          0x0880412c        0x0 out\obj/Bug36_LearnStatus_entry.o
+ .data          0x0880412c        0x0 out\obj/DrawMonDescriptorStatus_hook.o
+ .data          0x0880412c        0x0 out\obj/DrawMonDescriptorStatus_entry.o
  .data          0x0880412c        0x0 out\obj/UnusedPrintMonName_entry.o
  .data          0x0880412c        0x0 out\obj/UnusedPrintMonName_hook.o
  .data          0x0880412c        0x0 out\obj/UnusedPrintDecimalNum_entry.o
@@ -378,8 +378,8 @@ LOAD out\obj/BoxPanel_Name_hook.o
  .bss           0x0880412c        0x0 out\obj/EggNameCopy_entry.o
  .bss           0x0880412c        0x0 out\obj/PartyMenuDoPrintMonNickname_hook.o
  .bss           0x0880412c        0x0 out\obj/PartyMenuDoPrintMonNickname_entry.o
- .bss           0x0880412c        0x0 out\obj/Bug36_LearnStatus_hook.o
- .bss           0x0880412c        0x0 out\obj/Bug36_LearnStatus_entry.o
+ .bss           0x0880412c        0x0 out\obj/DrawMonDescriptorStatus_hook.o
+ .bss           0x0880412c        0x0 out\obj/DrawMonDescriptorStatus_entry.o
  .bss           0x0880412c        0x0 out\obj/UnusedPrintMonName_entry.o
  .bss           0x0880412c        0x0 out\obj/UnusedPrintMonName_hook.o
  .bss           0x0880412c        0x0 out\obj/UnusedPrintDecimalNum_entry.o

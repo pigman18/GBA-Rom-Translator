@@ -32,7 +32,7 @@ NickBuf7_Hook equ 0x08800208
 StrEndUnlim equ 0x08800264
 EggNameCopy equ 0x08800280
 PartyMenuDoPrint_Hook equ 0x0880029c
-Bug36_LearnStatus_Hook equ 0x088002c8
+DrawMonDescriptorStatus_Hook equ 0x088002c8
 PartyName_LookupJp equ 0x08802404
 PartyName_AdjustX equ 0x08802410
 BoxPanel_Name_Entry equ 0x08800404

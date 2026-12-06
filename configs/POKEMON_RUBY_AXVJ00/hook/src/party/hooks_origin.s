@@ -105,5 +105,5 @@ EggNameChs:
     .dh 0x4B00
     .dh 0x4718
 .org DrawMonDescriptorStatus + 4
-    .dh (Bug36_LearnStatus_Hook | 1) & 0xFFFF
-    .dh ((Bug36_LearnStatus_Hook | 1) >> 16) & 0xFFFF
+    .dh (DrawMonDescriptorStatus_Hook | 1) & 0xFFFF
+    .dh ((DrawMonDescriptorStatus_Hook | 1) >> 16) & 0xFFFF

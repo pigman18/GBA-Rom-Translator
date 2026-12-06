@@ -1,5 +1,5 @@
 /*
- * Bug36_LearnStatus_hook.c — TM/HM 学习队伍列表状态描述符中文化（BUG-36）
+ * DrawMonDescriptorStatus_hook.c — 队伍列表状态描述符中文化（BUG-36/37）
  *
  * ═══ 问题本质 ═══
  * 学习列表右侧的 `おぼえられる！` / `おぼえられない` / `おぼえている` 不是
@@ -18,12 +18,12 @@
  * - 用现有 Small 中文字库（ADDR_FONT_CHS_SMALL）画 4 个 8px 字；
  *   不生成新字模、不改文本引擎、不覆盖原描述符共享 tile。
  * - 文本/指针来自 patches/bug36_learn_status.asm：
- *     0x087FFF00 起 3 个标签指针 + 3×4 个 F7 00 hi lo token。
+ *     0x087FFF00 起 4 个标签指针 + 4×4 个 F7 00 hi lo token。
  *
  * ═══ 绘制几何（实测）═══
  * - 原状态块：BG0 charBase=1（0x06004000），map 0x0600F000；
  *   7 列 × 2 行；原字色 nibble 1=白 / 2=灰。
- * - tile 区：0x1A0..0x1BD（30 个 tile，3 个标签块）。学习列表/雷之石帧实测：
+ * - tile 区：0x1A0..0x1BD（30 个 tile，3 个 tile 块；4 个标签，offset 0 复用块 0）。学习列表/雷之石帧实测：
  *     BG0 map 引用 0 次、30 个 tile 内容全 0；
  *     避开 Lv/性别 0x14C..0x151、状态图标 0x18C..0x19B、
  *     底部提示 0x159..0x160、文本 arena 0xD7..0x14B。
@@ -56,7 +56,7 @@
 #define BUG36_INK_TOP       6u
 #define BUG36_INK_H         10u
 
-static uint8_t bug36_glyph_px(const uint8_t *g, unsigned x, unsigned y)
+static uint8_t dmd_glyph_px(const uint8_t *g, unsigned x, unsigned y)
 {
     unsigned tile = (x >> 3) * 2u + (y >> 3);
     unsigned off = tile * 32u + (y & 7u) * 4u + ((x & 7u) >> 1);
@@ -64,7 +64,7 @@ static uint8_t bug36_glyph_px(const uint8_t *g, unsigned x, unsigned y)
     return (x & 1u) ? (uint8_t)(b >> 4) : (uint8_t)(b & 0x0Fu);
 }
 
-static void bug36_pair_set(uint8_t *buf, unsigned x, unsigned y, uint8_t v)
+static void dmd_pair_set(uint8_t *buf, unsigned x, unsigned y, uint8_t v)
 {
     uint8_t *p = buf + (y >> 3) * 32u + (y & 7u) * 4u + (x >> 1);
     if (x & 1u)
@@ -73,7 +73,7 @@ static void bug36_pair_set(uint8_t *buf, unsigned x, unsigned y, uint8_t v)
         *p = (uint8_t)((*p & 0xF0u) | (uint8_t)(v & 0x0Fu));
 }
 
-static uint8_t bug36_status_color(uint8_t v)
+static uint8_t dmd_status_color(uint8_t v)
 {
     /* 原状态字色实测：bank0 nibble 1=白 0x7FFF / 2=灰 0x35AD；
      * Small 官方 bin 每像素 15=主墨 / 14=阴影。 */
@@ -84,7 +84,7 @@ static uint8_t bug36_status_color(uint8_t v)
     return 0u;
 }
 
-static int bug36_prepare_glyphs(const uint8_t *tokens,
+static int dmd_prepare_glyphs(const uint8_t *tokens,
                                 const uint8_t *glyphs[BUG36_LABEL_CHARS])
 {
     uint32_t i;
@@ -107,7 +107,7 @@ static int bug36_prepare_glyphs(const uint8_t *tokens,
     return 1;
 }
 
-static void bug36_draw_label(volatile uint16_t *map, uint32_t tile_base,
+static void dmd_draw_label(volatile uint16_t *map, uint32_t tile_base,
                              const uint8_t *glyphs[BUG36_LABEL_CHARS])
 {
     uint32_t j, y, x, c;
@@ -133,11 +133,11 @@ static void bug36_draw_label(volatile uint16_t *map, uint32_t tile_base,
 
                     if (px >= start && px < start + BUG36_INK_W)
                     {
-                        uint8_t v = bug36_status_color(
-                            bug36_glyph_px(glyphs[c], px - start, y));
+                        uint8_t v = dmd_status_color(
+                            dmd_glyph_px(glyphs[c], px - start, y));
 
                         if (v != 0u)
-                            bug36_pair_set(bytes, x, y, v);
+                            dmd_pair_set(bytes, x, y, v);
                         break;
                     }
                 }
@@ -161,7 +161,7 @@ static void bug36_draw_label(volatile uint16_t *map, uint32_t tile_base,
     map[0x26] = 0u;
 }
 
-uint32_t Bug36_LearnStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
+uint32_t DrawMonDescriptorStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
                              uint32_t isDouble)
 {
     uint32_t label_idx;
@@ -208,10 +208,10 @@ uint32_t Bug36_LearnStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
     tokens = BUG36_LABEL_PTRS[label_idx];
     if ((uintptr_t)tokens < 0x08000000u || (uintptr_t)tokens >= 0x08800000u)
         return 0u;
-    if (!bug36_prepare_glyphs(tokens, glyphs))
+    if (!dmd_prepare_glyphs(tokens, glyphs))
         return 0u;
 
-    bug36_draw_label((volatile uint16_t *)(uintptr_t)map_addr,
+    dmd_draw_label((volatile uint16_t *)(uintptr_t)map_addr,
                      BUG36_TILE_BASE + tile_idx * BUG36_TILE_STRIDE,
                      glyphs);
     return 1u;

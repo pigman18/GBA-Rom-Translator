@@ -1320,9 +1320,16 @@ static void grid_clear_current_cell(TextPrinter *win)
     x = (unsigned)win_u8(win, WIN_CURSOR_X)
       + (unsigned)win_u8(win, WIN_CURSOR_TILE_X);
     y = grid_cursor_ty(win);
-    if (x < GRID_TILEMAP_W)
-        grid_tilemap_set(map, x, y,
-                         (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u));
+    if (x < GRID_TILEMAP_W) {
+        uint16_t blank = (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u);
+
+        /* BUG-43：12px 字模上下两片分别是 ty / ty+1。
+         * 旧实现只清 ty，数字 100→95 时旧「1」的下半片仍挂在 ty+1，
+         * 屏上留下半个 1。两行一起清才是完整的一格。 */
+        grid_tilemap_set(map, x, y, blank);
+        if (y + 1u < GRID_TILEMAP_W)
+            grid_tilemap_set(map, x, y + 1u, blank);
+    }
 }
 
 static int grid_is_summary_window(TextPrinter *win);   /* 定义在下方模板区 */
@@ -2145,6 +2152,17 @@ static void grid_load(TextPrinter *win, GridTarget *t,
         unsigned ty = grid_cursor_ty(win);
         unsigned hi = (win_u8(win, WIN_TEXTMODE) == 0u)
                     ? GRID_TILE_BITS : GRID_TILE_LIMIT;
+
+        /* BUG-43：摘要「命中」标签被迁到 0x1F0 以上（>= GRID_TILE_LIMIT）。
+         * 第二字 phase=4 的挑回必须读回第一字刚写进 0x1F4 的右 4px；
+         * 若仍按 0x1F0 上限过滤，tilemap 实指的 0x1F4 会被丢弃，
+         * 退回去读自然 tile 0x02B，命字右半就变成别的字。
+         * 只对「摘要标签共享列」放开上限，其余窗口/列照旧。 */
+        if (grid_is_summary_window(win)
+            && ty == 17u
+            && win_u8(win, WIN_CURSOR_X) == 3u
+            && t->col == 4u)
+            hi = GRID_TILE_BITS;
 
         if (tpl) {
             map = (const uint16_t *)(const void *)

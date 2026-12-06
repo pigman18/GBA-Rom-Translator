@@ -4,12 +4,12 @@
 -- 用户 2026-12-06 实机截图：梦歌仙人掌（五字中文名）Lv5 战斗菜单，
 -- 血条名字框左侧仍出现错位性别符号；与 V1 ODDISH 同属 BUG-39。
 --
--- 场景：Route110 草地（map 0:25, 4:41）向下遇敌，推进开场台词到战斗菜单，
+-- 场景：Route110 主存档实际位置（map 0:25, 3:23）向 DOWN 遇敌，推进开场台词到战斗菜单，
 --       保留转场/台词/菜单的 burst 帧。
 -- 专属存档：bug39_oddish_name_v2.sav（新主存档 SHA
 --   7944CFDBE30FFF69596DFFAC66D4C8DCF4A0F6AA9B62611BEE3EC017191837F7
---   复制后 savedit 改落点；副本 SHA
---   501D29E9CD3FAEB83327666DC36F94CF87F8A019402EF19A1CCD0A61C0C5B566）。
+--   直接复制（不改落点；副本 SHA
+--   7944CFDBE30FFF69596DFFAC66D4C8DCF4A0F6AA9B62611BEE3EC017191837F7）。
 --   由 scene_saves.json 默认解析，不使用 --save 也能跑。
 -- ============================================================================
 local L = dofile((os.getenv("BOT_ROOT") or "."):gsub("\\", "/"):gsub("/+$", "")
@@ -32,7 +32,7 @@ for i = 0, 11 do
           note = string.format("slot%d fixed lv13", i) },
     }
 end
-api.hunt{ dir = "DOWN", x = 4, y = 41, steps = 80, timeout = 400 }
+api.hunt{ dir = "DOWN", x = 3, y = 23, steps = 80, timeout = 400 }
 api.await{ any_of = { 0x0000, 0xBF40 }, timeout = 1500, tag = "battle" }
 api.burst("battle_transition", 20, 8)
 

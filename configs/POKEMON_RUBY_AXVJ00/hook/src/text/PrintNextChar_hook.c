@@ -1374,6 +1374,11 @@ static void grid_clear_summary_label_cells(TextPrinter *win)
         return;
     if (win_u8(win, WIN_CURSOR_X) != 1u)
         return;
+    /* 只服务对战技能页（page 2）的「威力/命中」标签。华丽大赛页
+     * （page 3）的「表演/干扰」也用 cursorX==1 的摘要标签窗，清格会把
+     * 「干」字打坏（黑竖条）；page 2 以外一律不清。 */
+    if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu != 2u)
+        return;
     text = (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
     if (!grid_text_has_visible(text))
         return;

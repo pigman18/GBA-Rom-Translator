@@ -126,21 +126,52 @@ static void put_line_c_glyph(unsigned col, unsigned digit, unsigned palbank)
  * 与第 1 字共用中间列）。字模来自中文 Normal 字库，写进 0x22A..0x22F，
  * BG0 map row18/19 col1..3。这样不经过共享文本窗，不会覆盖标题/昵称的 tile。 */
 /* 对战技能页的「威力/命中」框是 BG1 预渲染窗口，map base 0x06005800
- * （BG1CNT=0x4A01：32×32 屏块，行距 32 个半字）。
+ * （BG1CNT=0x4A01：视口在 block1，行距 32 个半字，顶左角 0x302E）；
+ * 华丽大赛页（page 3）的「表演/干扰」框是 BG2 预渲染窗口，map 0x06006800
+ * （BG2CNT=0x4C01：base 0x6000，视口在 block1 0x6800，顶左角 0x102E）。
+ * 两页几何相同：rows13..19，左缘在 col1（x8）。
+ *
  * 原图左缘在 col1（x8），BUG-28 把球移到 x0..16 后，球左半 x0..7 会露在
  * 框外。这里把 col1 的左边框复制到 col0、col1 改成原来的内区 col2，
- * 等于把框向左拉长 8px；幂等：只在 col1 还是顶左角 0x302E 时执行。
+ * 等于把框向左拉长 8px；幂等：只在 col1 还是对应页的顶左角时执行。
  *
- * ★ 调用点不在名字钩子：名字/左卡只在信息页重绘，切到对战技能页后钩子
+ * ★ 调用点不在名字钩子：名字/左卡只在信息页重绘，切到技能页后钩子
  *   不再运行（GDB 写监视 0x06005B42 证实写入者是 page2 任务 0x0809DAC0
  *   的 DMA，LR=0x08077C3E）。所以从 SummaryTask_After（[S07] 派发器返回处）
- *   在任务跑完、BG1 map 已 DMA 好之后补一次。 */
-static void extend_moves_box_bg1(void)
+ *   在任务跑完、map 已 DMA 好之后补一次。 */
+#define MOVES_BOX_BATTLE_MAP  ((volatile uint16_t *)0x06005800u)
+#define MOVES_BOX_CONTEST_MAP ((volatile uint16_t *)0x06006800u)
+
+static volatile uint16_t *moves_box_map(uint8_t page)
 {
-    volatile uint16_t *map = (volatile uint16_t *)0x06005800u;
+    return (page == 3u) ? MOVES_BOX_CONTEST_MAP : MOVES_BOX_BATTLE_MAP;
+}
+
+static uint16_t moves_box_corner(uint8_t page)
+{
+    return (page == 3u) ? 0x102Eu : 0x302Eu;
+}
+
+static uint16_t moves_box_blank(uint8_t page)
+{
+    return (page == 3u) ? 0x1000u : 0x3000u;
+}
+
+/* 框已画好 = 详情已打开：对应 map 的 row13 col1 是顶左角。列表页该格是 0/blank。 */
+static int moves_detail_open(uint8_t page)
+{
+    volatile uint16_t *map = moves_box_map(page);
+
+    return map[13u * 32u + 1u] == moves_box_corner(page);
+}
+
+static void extend_moves_box(uint8_t page)
+{
+    volatile uint16_t *map = moves_box_map(page);
+    uint16_t corner = moves_box_corner(page);
     unsigned row;
 
-    if (map[13u * 32u + 1u] != 0x302Eu)
+    if (map[13u * 32u + 1u] != corner)
         return;
     for (row = 13u; row <= 19u; ++row) {
         uint16_t edge = map[row * 32u + 1u];
@@ -151,22 +182,31 @@ static void extend_moves_box_bg1(void)
     }
 }
 
-/* 框已画好 = 详情已打开：BG1 顶左角 0x302E 在 row13 col1。列表页该格是 0。 */
-static int moves_detail_open(void)
-{
-    return ((volatile uint16_t *)0x06005800u)[13u * 32u + 1u] == 0x302Eu;
-}
-
 /* 详情页要清掉 BG0 直写的「状态」：BG0 优先级 0 高于 BG1 的 1，
  * 不清会压在威力/命中框上（实测底排残影）。0xF000 = tile0/pal F（透明），
- * 与框架里其它空白项一致。 */
+ * 与框架里其它空白项一致。
+ * ★ 只清我们自己写的 0x22A..0x22F 字模格：详情页的「命中」标签在
+ *   row18 col3 也有一个字模（D1F3）；旧实现无条件清 cols1..3，会把
+ *   它清成 F000，屏上「命」缺左半（GDB 写监视 0x0600F486 实证
+ *   D1F3 后紧跟 SummaryTask_After 的 F000）。 */
 static void clear_status_label(void)
 {
     unsigned c;
 
     for (c = 0u; c < 3u; ++c) {
-        BG0_TEXT_MAP[18u * 32u + 1u + c] = 0xF000u;
-        BG0_TEXT_MAP[19u * 32u + 1u + c] = 0xF000u;
+        uint16_t v;
+
+        v = BG0_TEXT_MAP[18u * 32u + 1u + c];
+        if ((v & 0xF000u) == (uint16_t)(STATUS_LABEL_PAL << 12)
+            && (v & 0x03FFu) >= STATUS_LABEL_TILE
+            && (v & 0x03FFu) <= STATUS_LABEL_TILE + 5u)
+            BG0_TEXT_MAP[18u * 32u + 1u + c] = 0xF000u;
+
+        v = BG0_TEXT_MAP[19u * 32u + 1u + c];
+        if ((v & 0xF000u) == (uint16_t)(STATUS_LABEL_PAL << 12)
+            && (v & 0x03FFu) >= STATUS_LABEL_TILE
+            && (v & 0x03FFu) <= STATUS_LABEL_TILE + 5u)
+            BG0_TEXT_MAP[19u * 32u + 1u + c] = 0xF000u;
     }
 }
 
@@ -391,64 +431,78 @@ static void set_status_icon_visible(int visible)
 static void restore_lv_label_if_needed(void)
 {
     uint16_t v = BG0_TEXT_MAP[16u * 32u + 4u];
+    uint16_t lab = BG0_TEXT_MAP[17u * 32u + 3u];
 
     if ((v & 0xF000u) != 0xD000u)
         return;
     if ((v & 0x03FFu) < POOL_TILE || (v & 0x03FFu) > (POOL_TILE + 23u))
         return;
+    /* 「威力/命中」标签的保留字模占着 row17 col3 这个共享格时，
+     * 不能再画 Lv 小字：Lv 的上班格正好也是这一格，会把「命」的
+     * 左上 tile 覆盖成 F207（实测「命」缺左半）。 */
+    if ((lab & 0xF000u) == 0xD000u
+        && (lab & 0x03FFu) >= 0x1F0u && (lab & 0x03FFu) <= 0x1F9u)
+        return;
     ((void (*)(uint32_t, uint32_t, uint32_t))(0x0809C348u | 1u))(3u, 3u, 0x10u);
 }
 
-/* 详情关掉后，BG1 的 col1.. 会被游戏清回列表页状态，但我们插进去的
- * col0 不归它管，会留下一条 8px 蓝边（还挡住精灵球左半）。列表页/
- * 其它页的 col0 原值都是 0x3000，补回去即可。 */
-static void restore_moves_box_bg1_col0(void)
+/* 详情关掉后，对应 map 的 col1.. 会被游戏清回列表页状态，但我们插进去的
+ * col0 不归它管，会留下一条 8px 边框（还挡住精灵球左半）。列表页的 col0
+ * 原值：对战 BG1 = 0x3000，华丽大赛 BG2 = 0x1000。 */
+static void restore_moves_box_col0(uint8_t page)
 {
-    volatile uint16_t *map = (volatile uint16_t *)0x06005800u;
+    volatile uint16_t *map = moves_box_map(page);
+    uint16_t blank = moves_box_blank(page);
     unsigned row;
 
     for (row = 13u; row <= 19u; ++row)
-        map[row * 32u + 0u] = 0x3000u;
+        map[row * 32u + 0u] = blank;
 }
 
-/* 页面开场任务 0x0809D7E4（page=1）会把 BG3 ty17..20 刷成棕色 0x0001，
- * 覆盖刚延长的面板。任务派发器 0x08077C20 在 0x08077C3E 返回到任务调用之后，
- * [S07] 的跳板在那里调用本函数；record=0x03004A78 即信息页任务记录
- * （派发表 0x03004A50 + 1*40；任务函数内部状态 r6=record+8=0x03004A80，
- * runtime 实测 r3=r6+4=0x03004A84）。
- *
- * ★ 只认槽位地址不够：0x03004A78 是通用任务槽，开机时地图任务也在这里
- *   （实测 record+0 = 0x08066789），旧版 S07 会把紫块写进地图的 BG3 map，
- *   启动首帧就出现品红/浅蓝块。必须同时核对 record+0 的**任务函数指针**
- *   是否为摘要页任务（信息页 0x0809D7E5 / 对战技能页 0x0809DAC1，Task_New
- *   装入时带 Thumb 位）。这是任务身份，不是坐标/窗口字段猜测。 */
-void SummaryTask_After(uint32_t record)
+/* 页面绘制完成后补框/清标签（仅对战技能页 page 2；华丽大赛页 page 3
+ * 仍在排查，暂不在这里处理）。
+ * 由 S07 在任务派发器 0x08077C3E 返回后调用：摘要任务自己的槽位会移动
+ * （列表页 0x03004AA0 / 详情页 0x03004A78），所以只认 record+0 的函数指针。 */
+void SummaryPage_After(void)
 {
-    uint32_t fn;
+    uint8_t page = *(volatile uint8_t *)(uintptr_t)0x0201800Bu;
 
-    if (record != 0x03004A78u)
-        return;
-    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战技能页任务（page 2）。
-     * runtime 实测 0x03004A78+0 在详情页 = 0x0809DAC1（带 Thumb 位）。 */
-    fn = *(volatile uint32_t *)record & ~1u;
-    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u)
-        return;
-    SummaryPanel_ExtendBg3();
-
-    /* page 2 = 对战技能页（列表或详情）。详情页 BG1 框盖上左下角，
-     * 状态框/标签/图标都要让位；列表页则恢复。 */
-    if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 2u && moves_detail_open()) {
-        extend_moves_box_bg1();
+    if (page == 3u) {
+        /* 华丽大赛页：游戏自己的 erase 只到 row18，我们的「状态」标签
+         * row19 和 BG3 状态框会残留在框底；这里统一清掉/隐藏。 */
         clear_status_label();
         hide_bg3_status_row19();
         set_status_icon_visible(0);
-    } else {
-        if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 2u) {
-            restore_moves_box_bg1_col0();
+    } else if (page == 2u) {
+        /* 对战技能页（BG1 0x5800 / 0x302E）。 */
+        if (moves_detail_open(2u)) {
+            extend_moves_box(2u);
+            clear_status_label();
+            hide_bg3_status_row19();
+            set_status_icon_visible(0);
+        } else {
+            restore_moves_box_col0(2u);
             restore_bg3_status_row19();
             put_status_label();
             set_status_icon_visible(1);
         }
-        restore_lv_label_if_needed();
+    } else {
+        restore_bg3_status_row19();
+        set_status_icon_visible(1);
     }
+    restore_lv_label_if_needed();
+}
+
+void SummaryTask_After(uint32_t record)
+{
+    uint32_t fn;
+
+    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战技能页（page 2）。
+     * 任务槽不是固定的：列表页在 0x03004AA0、详情页在 0x03004A78。
+     * 只认函数指针，不认槽位地址。 */
+    fn = *(volatile uint32_t *)record & ~1u;
+    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u)
+        return;
+    SummaryPanel_ExtendBg3();
+    SummaryPage_After();
 }

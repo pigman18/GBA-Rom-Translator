@@ -54,6 +54,10 @@
   - 反例（真实踩过）：图鉴分类名那行，origin 里就是「占位串 ？？？？？ポケモン + 分类名盖住问号」，**后半截是占位符的尾巴**；我没看 origin 就先给译文追加后缀、又去 nop 打印点，全是逆天操作。
   - 推论：**先读自家 hook**——很多「ROM 里的怪现象」其实是 hook 自己从 ROM 里捡了字符串（如 `UnusedPrintMonName_hook.c` 从 `0x083E9688` 捡「ポケモン」当后缀）。
 - **向前修，不回滚**：方案定了遇到崩溃就继续定位修复，不要提议回滚，修到用户能验收为止。
+- **显示类问题先分离图层（2026-12-07 用户新增）**：文字/UI 残影、缺笔、框体异常，
+  必须先用 `scripts/tilemap/render_bg_layer.py` 把目标 BG 层单独渲染，核对
+  BGxCNT 的 char/map base、tilemap cell 与字模；禁止只看合成截图就改代码。
+  规范见 `docs/通用/11-BG图层分离检查规范.md`。
 - **听命令（最高优先级）**：用户明确要求的必须照做。**用户指出的路径/方法就是路径本身，不是"可选项"**。
   - 用户说「直接搜字节/搜 ROM」→ 第一动作就是字节级搜索/比对，符号表与反汇编是补充不是替代。
   - 用户说「先读源码」→ 第一动作就是读 `configs/POKEMON_RUBY_AXVJ00/hook/src` + `configs/POKEMON_RUBY_AXVJ00/hook/reference/`（官方 pokeruby/pokeemerald 移植件），禁止先翻符号表。

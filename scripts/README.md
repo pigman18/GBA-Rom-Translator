@@ -14,7 +14,7 @@
 | `scene/` | 场景注册与生成 | `gen_scenes.py`、`scene_gate.py`、`calibrate_scenes.py` |
 | `scene_assets/` | 场景图形采集与资产回推 | `harvest_obj_assets.py`（`ui_sweep.lua` 引用）、`harvest_all_scene_assets.py`、`capture_scene_graphics.py`、`emit_scene_presets.py`、`infer_preset_palette.py` |
 | `window/` | TextPrinter 窗口、排版宽度 | `dump_wins.py`、`scan_wins.py`、`probe_wins.py`、`strict_census.py`、`find_text_rows.py`、`dump_font_slots.py` |
-| `tilemap/` | 图块与 BG tilemap 比对 | `cmp_tilemap.py`、`tilemap_scan.py`、`find_tile.py`、`charblock_map.py`、`audit_tiles_vs_screen.py` |
+| `tilemap/` | 图块与 BG tilemap 比对 | `render_bg_layer.py`（按帧分离渲染 BG0..BG3，图层级取证）；`cmp_tilemap.py`、`tilemap_scan.py`、`find_tile.py`、`charblock_map.py`、`audit_tiles_vs_screen.py` |
 | `image/` | 截图裁切与差异图 | `png_diff.py`、`crop_png.py`、`pixel_ascii.py`、`region_ascii.py` |
 | `memory/` | RAM / 存档 / 结构布局诊断 | `probe_sav_state.py`、`diff_sav_full.py`、`derive_template_layout.py`、`dump_objects.py`、`find_party_hp.py` |
 | `gdb/` | GDB 探针、调用链、反汇编 | `find_callers.py`（`src/meowth/struct_trampoline.py` 引用）、`step_trace.py`、`trace_callpath.py`、`gdb_loop.py`、`emu_run.py`、`disasm_thumb.py` |

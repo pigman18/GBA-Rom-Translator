@@ -22,11 +22,15 @@ local function body(api)
     api.shot("list_before")
     api.probe{ addr = 0x02020224, len = 48, tag = "icon_list_before" }
     api.probe{ addr = 0x0600E000 + 19 * 64, len = 20, tag = "bg3_list_before" }
+    api.probe{ addr = 0x03004A78, len = 64, tag = "task_list_before" }
+    api.probe{ addr = 0x02018000, len = 32, tag = "state_list_before" }
 
     api.tap("A", 4, 2)
     api.burst("detail", 30, 1)
     api.shot("detail")
     api.probe{ addr = 0x02020224, len = 48, tag = "icon_detail" }
+    api.probe{ addr = 0x03004A78, len = 64, tag = "task_detail" }
+    api.probe{ addr = 0x02018000, len = 32, tag = "state_detail" }
 
     api.tap("B", 4, 30)
     api.burst("close", 20, 2)

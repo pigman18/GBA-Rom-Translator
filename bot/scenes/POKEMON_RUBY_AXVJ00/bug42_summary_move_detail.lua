@@ -58,6 +58,19 @@ local function body(api)
     api.burst("move_detail_move2", 30, 1)
     api.shot("move_detail_move2_settled")
 
+    -- 第 3 招「麻痹粉」/ 第 4 招「寄生种子」：抓威力命中重绘与标签残留
+    api.tap("DOWN", 4, 30)
+    api.shot("move3")
+    api.tap("A", 4, 2)
+    api.burst("move_detail_move3", 30, 1)
+    api.shot("move_detail_move3_settled")
+
+    api.tap("DOWN", 4, 30)
+    api.shot("move4")
+    api.tap("A", 4, 2)
+    api.burst("move_detail_move4", 30, 1)
+    api.shot("move_detail_move4_settled")
+
     -- 退回：摘要 → 要做什么 → 队伍列表；make_scene 统一收尾。
     for _ = 1, 2 do api.tap("B", 4, 45) end
     api.shot("back_to_party")

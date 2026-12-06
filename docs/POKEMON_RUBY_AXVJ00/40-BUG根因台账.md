@@ -1629,3 +1629,34 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，
   SHA256 `9D15802A0109C7B5544591A19100DBC75646F0E315238FBAB8E045856FFB2B5D`。
 - 用户已实机验收；BUG-37 commit `a893f9d`，文件命名重命名 commit `bcc8514`。
+
+## 三十一、BUG-38 背包道具页「白银喷雾」上移缺字（2026-12-06 待查）
+
+### 现象
+
+主存档背包道具页，光标移到「白银喷雾」后继续向上移动，列表中的道具名
+出现缺字/空白；同帧 origin 正常。用户 2026-12-06 实机截图并口述路径。
+
+### 复现
+
+- 存档：`work/_bug38_user_test.sav`，SHA256
+  `D6DDD96C9116B68D070C2BF7EF541F571A72A96592BEC714A0A99D02A6C2ADB1`
+  （`roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav` 的只读副本；
+  bot `PROVE` 位置 MauvilleCity:22:6）。
+- 场景：`bot/scenes/POKEMON_RUBY_AXVJ00/bug38_bag_scroll.lua`。
+  `python bot/run.py POKEMON_RUBY_AXVJ00 bug38_bag_scroll --save work/_bug38_user_test.sav`。
+- run：`work/POKEMON_RUBY_AXVJ00/bot/bug38_bag_scroll/20261206T133158_005607`。
+- 帧序（translated）：
+  - 027 `silver_selected`：白银喷雾选中，列表完整；
+  - 038 `up_01`：上移一格，列表完整；
+  - 039 `up_02`：`劲爽汽水` / `万灵药` 两行开始缺字/空白，底部说明同帧异常；
+  - 040 `up_03`：光标到离洞绳，两行缺字仍在；
+  - 046 `settle`：下回白银喷雾后仍缺，稳定复现，不是单帧转场。
+- 对照：origin 039/040 同帧列表完整；产物 `9D15802A…`，manifest
+  translated SHA `9D15802A0109C7B5…`，origin `e911caa1…`。
+
+### 当前状态
+
+- **待查；未修；根因未定**。本节先保留现象、场景、帧号与对照，不写推测根因。
+- 关联记录：§十二 BUG-27 的「滚动残字（另案）」同属背包列表滚动区，
+  但本次触发路径是「白银喷雾 → 上移」，按用户新报单独编号；是否同源待查。

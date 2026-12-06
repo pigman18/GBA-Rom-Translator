@@ -1785,15 +1785,16 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
         }
         t0 = grid_tile_resolved(win, t->col, ncols);
         if (grid_is_summary_window(win)
-            && win_u8(win, WIN_CURSOR_X) == 2u
+            && win_u8(win, WIN_CURSOR_X) >= 2u
+            && win_u8(win, WIN_CURSOR_X) <= 3u
             && grid_cursor_ty(win) == 17u
-            && t0 >= 0x027u && t0 <= 0x02Du) {
+            && t0 >= 0x027u && t0 <= 0x02Fu) {
             /* BUG-43：摘要「命中」标签是 12px 文本，本征 tile 0x027..0x02D
              * 与描述窗同一 arena；描述 12px 字模按本征 0x027 写回，
              * 覆盖标签首字（GDB SummaryStore #18/#19 实证）。
-             * 标签固定搬到 charBase 末尾 0x3C0..0x3C7（tilemap 未引用、
+             * 标签固定搬到 charBase 末尾 0x1F0..0x1F7（tilemap 未引用、
              * VRAM 全空，GDB 取证），描述继续用 0x027，互不覆盖。 */
-            t0 = (uint16_t)(0x3C0u + (t0 - 0x027u));
+            t0 = (uint16_t)(0x1F0u + (t0 - 0x027u));
         } else {
             if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
 #ifdef BAG_DBG

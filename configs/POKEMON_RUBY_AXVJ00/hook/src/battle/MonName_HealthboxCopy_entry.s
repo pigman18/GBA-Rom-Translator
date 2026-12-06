@@ -242,6 +242,24 @@ _Nc_move_gender:
     blt  _Nc_move_gender
 _Nc_no_gender_move:
 
+    @ ★ BUG-40：换人后名字变短时，副本只拷 r8 格，旧名字尾部会留在 VRAM。
+    @ 例如 3 字名 r8=5，第 6 格还留着上一只 5 字名的末字「掌」。
+    @ 这里把 r8..5 的 EWRAM 源格填成空白名字格，再把 r8 抬到 6，
+    @ 让原版循环把空白格一起拷进 VRAM。
+    mov  r2, r8
+    cmp  r2, #6
+    bge  _Nc_no_blank
+    ldr  r0, [sp]                   @ EWRAM 源基址
+    mov  r1, r8
+    lsls r1, r1, #6                 @ r8 * 64
+    adds r0, r0, r1                 @ 第一个要清的格
+    movs r1, #6
+    subs r1, r1, r2                 @ count = 6 - r8
+    movs r3, #6
+    mov  r8, r3
+    bl   _Healthbox_BlankCells
+_Nc_no_blank:
+
     add  sp, #4
     pop  {r4, r5, r6, r7}
     pop  {r0}
@@ -292,6 +310,8 @@ _Nc_no_gender_move:
     .type MonName_HealthboxCopy_CopyCellsAlt_Hook, %function
 MonName_HealthboxCopy_CopyCellsAlt_Hook:
     push {r4, r5, r6, r7, lr}
+    sub  sp, #4
+    str  r6, [sp]                   @ ★ 保存原始 EWRAM 源基址（BUG-40 清尾用）
 
     ldr  r4, =0x0202362F            @ gDisplayedStringBattle + 3
     movs r5, #0                     @ 汉字计数
@@ -380,6 +400,23 @@ _Na_dn7:
     blt  _Na_dn7
     pop  {r4, r5}
 
+    @ ★ BUG-40：敌方名字变短时，r8 只拷 r8 格，旧名字尾部会留在 VRAM。
+    @ 把 r8..6 的 EWRAM 源格填成空白名字格，再把 r8 抬到 7。
+    mov  r2, r8
+    cmp  r2, #7
+    bge  _Na_no_blank
+    ldr  r0, [sp]                   @ EWRAM 源基址
+    mov  r1, r8
+    lsls r1, r1, #6                 @ r8 * 64
+    adds r0, r0, r1
+    movs r1, #7
+    subs r1, r1, r2                 @ count = 7 - r8
+    movs r3, #7
+    mov  r8, r3
+    bl   _Healthbox_BlankCells
+_Na_no_blank:
+
+    add  sp, #4
     pop  {r4, r5, r6, r7}
     pop  {r0}
 
@@ -391,3 +428,32 @@ _Na_dn7:
 
     .align 2
     .size MonName_HealthboxCopy_CopyCellsAlt_Hook, .-MonName_HealthboxCopy_CopyCellsAlt_Hook
+
+
+@ ── 共用：把 r1 个空白名字格写到 r0（BUG-40）─────────────────────────────
+@ 每格 64B：up 片 = 0x2B 装饰（00/00/66/77/33/22/22/22），dn 片 = 0x22。
+@ 换人后新名字比旧名字短时，用它把 EWRAM 源缓冲的尾部格填成空白，
+@ 再让原版拷贝循环把空白格一起写进 VRAM，清掉旧名字残留。
+@ 入参：r0 = 目标格地址，r1 = 格数；返回后 r0/r1 被改写，r5..r8 不动。
+_Healthbox_BlankCells:
+    push {r2, r3, r4, lr}
+    ldr  r4, =_Healthbox_BlankCell
+_BlankCell_loop:
+    movs r2, #0
+_BlankWord_loop:
+    ldr  r3, [r4, r2]
+    str  r3, [r0, r2]
+    adds r2, #4
+    cmp  r2, #64
+    blt  _BlankWord_loop
+    adds r0, #64
+    subs r1, #1
+    bne  _BlankCell_loop
+    pop  {r2, r3, r4, pc}           @ 连同 push 的 lr 一起弹出，保持栈平衡
+
+    .align 2
+_Healthbox_BlankCell:
+    .word 0x00000000, 0x00000000, 0x66666666, 0x77777777
+    .word 0x33333333, 0x22222222, 0x22222222, 0x22222222
+    .word 0x22222222, 0x22222222, 0x22222222, 0x22222222
+    .word 0x22222222, 0x22222222, 0x22222222, 0x22222222

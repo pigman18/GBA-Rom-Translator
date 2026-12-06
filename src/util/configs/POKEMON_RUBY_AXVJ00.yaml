@@ -3679,3 +3679,51 @@ gdb:
     n: 400
     only_r1: 2
   default: false
+- name: SummaryMoveTextIn
+  address: '0x0806F16C'
+  description: '摘要招式页文本入口：left/top/串 + tilemap before'
+  default: false
+- name: SummaryMoveTextOut
+  address: '0x0806F18E'
+  description: '摘要招式页文本出口：label tilemap/tile data after'
+  default: false
+- name: SummaryTile027
+  address: '0x0880108C'
+  description: '摘要标签字模 tile 0x027/0x029/0x02B 的每次 VRAM 写入'
+  default: false
+- name: SummaryStore
+  address: '0x0880108E'
+  description: '摘要标签字模 stmia 首字：tile 0x027 等，记录当前文本'
+  default: false
+- name: SummaryStore1
+  address: '0x0880108E'
+  description: '摘要标签字模 stmia 写点 1'
+  default: false
+- name: SummaryStore2
+  address: '0x088010AA'
+  description: '摘要标签字模 stmia 写点 2'
+  default: false
+- name: SummaryStore3
+  address: '0x088010CC'
+  description: '摘要标签字模 stmia 写点 3'
+  default: false
+- name: SummaryTaken
+  address: '0x08800A44'
+  description: 'grid_tile_taken 入口：摘要标签 tile 是否被 marked'
+  default: false
+- name: SummaryTakenRet
+  address: '0x08801072'
+  description: 'grid_tile_taken 返回后 r0（tm1 主路径）'
+  default: false
+- name: SummaryWindowCheck
+  address: '0x08800838'
+  description: 'grid_is_summary_window 调用点'
+  default: false
+- name: SummaryTakenRet2
+  address: '0x0880121A'
+  description: 'grid_tile_taken 返回后 r0（tm1 路径 2）'
+  default: false
+- name: SummaryTakenRet3
+  address: '0x0880135E'
+  description: 'grid_tile_taken 返回后 r0（tm1 路径 3）'
+  default: false

@@ -68,7 +68,7 @@ local function body(api)
         api.probe{ addr = 0x020231F0, len = 32, tag = "move3_str" }
     end
 
-    api.tap("DOWN", 4, 30)
+    api.tap("UP", 4, 30)
     api.shot("move4")
     api.tap("A", 4, 2)
     api.burst("move_detail_move4", 30, 1)

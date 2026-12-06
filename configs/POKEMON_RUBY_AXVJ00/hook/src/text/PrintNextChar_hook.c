@@ -1784,36 +1784,48 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             return;
         }
         t0 = grid_tile_resolved(win, t->col, ncols);
-        if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
+        if (grid_is_summary_window(win)
+            && win_u8(win, WIN_CURSOR_X) == 2u
+            && grid_cursor_ty(win) == 17u
+            && t0 >= 0x027u && t0 <= 0x02Du) {
+            /* BUG-43：摘要「命中」标签是 12px 文本，本征 tile 0x027..0x02D
+             * 与描述窗同一 arena；描述 12px 字模按本征 0x027 写回，
+             * 覆盖标签首字（GDB SummaryStore #18/#19 实证）。
+             * 标签固定搬到 charBase 末尾 0x3C0..0x3C7（tilemap 未引用、
+             * VRAM 全空，GDB 取证），描述继续用 0x027，互不覆盖。 */
+            t0 = (uint16_t)(0x3C0u + (t0 - 0x027u));
+        } else {
+            if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
 #ifdef BAG_DBG
-            if (bag) bag_dbg(2u, win, t, ncols, t0);
+                if (bag) bag_dbg(2u, win, t, ncols, t0);
 #endif
-            diag_ctrl(3u, (uint32_t)t0, 0u);
-            win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
-            return;                                   /* 保护 UI 图标，宁可不显示 */
-        }
-        if (ncols > 1u
-            && !grid_cell_points_to(win, t->col, t0)
-            && grid_tile_taken(win, t->col, t0, used)) {
-            if (bag) {
-#ifdef BAG_DBG
-                bag_dbg(3u, win, t, ncols, t0);
-#endif
-                diag_ctrl(6u, (uint32_t)t0, 1u);   /* BUG-11：bag 分支拦截 */
+                diag_ctrl(3u, (uint32_t)t0, 0u);
                 win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
-                return;
+                return;                               /* 保护 UI 图标，宁可不显示 */
             }
-            if (dialogue) {
-                uint16_t alt = grid_tile_find_free(win, t->col, used);
-                diag_ctrl(6u, (uint32_t)alt, 2u);  /* BUG-11：记录 alt */
-                if (alt != 0xFFFFu
-                    && (unsigned)alt + 2u * (ncols - 1u) + 2u
-                       <= GRID_TILE_LIMIT)
-                    t0 = alt;
-            } else {
-                diag_ctrl(6u, (uint32_t)t0, 3u);   /* BUG-11：非对话，写本征 */
+            if (ncols > 1u
+                && !grid_cell_points_to(win, t->col, t0)
+                && grid_tile_taken(win, t->col, t0, used)) {
+                if (bag) {
+#ifdef BAG_DBG
+                    bag_dbg(3u, win, t, ncols, t0);
+#endif
+                    diag_ctrl(6u, (uint32_t)t0, 1u);   /* BUG-11：bag 分支拦截 */
+                    win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
+                    return;
+                }
+                if (dialogue) {
+                    uint16_t alt = grid_tile_find_free(win, t->col, used);
+                    diag_ctrl(6u, (uint32_t)alt, 2u);  /* BUG-11：记录 alt */
+                    if (alt != 0xFFFFu
+                        && (unsigned)alt + 2u * (ncols - 1u) + 2u
+                           <= GRID_TILE_LIMIT)
+                        t0 = alt;
+                } else {
+                    diag_ctrl(6u, (uint32_t)t0, 3u);   /* BUG-11：非对话，写本征 */
+                }
+                /* 非对话：写本征 */
             }
-            /* 非对话：写本征 */
         }
         diag_store(t0, p0);
         grid_pair_store(p0, t->base + 32u * t0);

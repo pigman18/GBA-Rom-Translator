@@ -515,6 +515,238 @@ def _on_menu_print_text(
     ctx.log(f"  内容: {ctx.text_of(data)!r}")
 
 
+_summary_last: dict[str, Any] = {}
+
+
+def _summary_window_ptr(gdb: GdbClient) -> int:
+    raw = _read_mem(gdb, 0x0202E6E8, 4)
+    return u32(raw, 0) if len(raw) >= 4 else 0
+
+
+def _dump_summary_text_state(gdb: GdbClient, ctx: Ctx, left: int, top: int,
+                             tag: str) -> None:
+    """摘要招式页文本窗：dump 当前 left/top 附近的 tilemap 与字模。"""
+    try:
+        winptr = _summary_window_ptr(gdb)
+        if not winptr:
+            return
+        win = _read_mem(gdb, winptr, 0x28)
+        if len(win) < 0x28:
+            return
+        tpl = u32(win, 0)
+        tplraw = _read_mem(gdb, tpl, 0x14)
+        tilemap = u32(tplraw, 0x10) if len(tplraw) >= 0x14 else 0
+        tb = u16(win, 0x16)
+        ctx.log(
+            f"  [{tag}] win=0x{winptr:08X} tpl=0x{tpl:08X} "
+            f"map=0x{tilemap:08X} tb=0x{tb:04X} "
+            f"curX={win[0x1A]:02X} curTX={win[0x1B]:02X} "
+            f"curY={win[0x1C]:02X} curTY={win[0x1D]:02X}"
+        )
+        if not tilemap:
+            return
+        if left == 1:
+            rows, cols = [top], range(1, 5)
+        elif left == 7:
+            rows, cols = [top], range(7, 11)
+        elif left == 11:
+            rows, cols = range(15, 19), range(11, 29)
+        else:
+            rows, cols = [top], range(15, 19)
+        for y in rows:
+            cells = []
+            for x in cols:
+                e = u16(_read_mem(gdb, tilemap + (y * 32 + x) * 2, 2), 0)
+                cells.append(f"{x}:{e:04X}")
+            ctx.log(f"    row{y} " + " ".join(cells))
+        if left in (1, 7):
+            for y in rows:
+                for x in list(cols)[:2]:
+                    e = u16(_read_mem(gdb, tilemap + (y * 32 + x) * 2, 2), 0)
+                    tile = e & 0x3FF
+                    tdata = _read_mem(gdb, 0x06008000 + tile * 32, 32)
+                    ctx.log(f"    x{x} tile=0x{tile:03X} data={tdata.hex(' ')}")
+    except Exception as e:  # noqa: BLE001 - 探针不能中断场景
+        ctx.log(f"  [summary dump err] {e}")
+
+
+_summary_tile_writes = 0
+
+
+@handler("SummaryTile027")
+def _on_summary_tile027(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    """grid_pair_store 每次写 0x06008000 区；只报摘要标签字模 tile。"""
+    global _summary_tile_writes
+    r1 = regs.get("r1", 0)
+    r3 = regs.get("r3", 0)
+    addr = (r1 + r3) & 0xFFFFFFFF
+    if not (0x06008000 <= addr < 0x0600A000):
+        return
+    t0 = (addr - 0x06008000) // 32
+    if t0 not in (0x27, 0x29, 0x2B, 0x37, 0x39, 0x3B):
+        return
+    _summary_tile_writes += 1
+    ctx.log(
+        f"\n[SummaryTileWrite #{_summary_tile_writes}] addr=0x{addr:08X} "
+        f"tile=0x{t0:02X} LR=0x{regs.get('r14', 0) & ~1:08X}"
+    )
+
+
+@handler("SummaryMoveTextIn")
+def _on_summary_move_text_in(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    left = regs.get("r1", 0) & 0xFF
+    top = regs.get("r2", 0) & 0xFF
+    is_label = left in (1, 7) and top in (15, 17)
+    is_desc = left == 11 and top == 15
+    is_movename = left == 15 and top in (4, 6, 8, 10, 12)
+    if not (is_label or is_desc or is_movename):
+        return
+    buf = regs.get("r0", 0)
+    data = _read_ff_text(gdb, buf)
+    ctx.log(
+        f"\n[SummaryTextIn] left={left} top={top} buf=0x{buf:08X} "
+        f"str={ctx.text_of(data)!r} hex={data[:40].hex(' ')}"
+    )
+    _summary_last.clear()
+    _summary_last.update(left=left, top=top, str=ctx.text_of(data),
+                         hex=data[:24].hex(' '))
+    _dump_summary_text_state(gdb, ctx, left, top, "before")
+
+
+@handler("SummaryMoveTextOut")
+def _on_summary_move_text_out(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    if not _summary_last:
+        return
+    left = int(_summary_last.get("left", 0))
+    top = int(_summary_last.get("top", 0))
+    _summary_last.clear()
+    _dump_summary_text_state(gdb, ctx, left, top, "after")
+
+
+_summary_store_hits = 0
+
+
+@handler("SummaryStore")
+def _on_summary_store(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    """grid_pair_store 的 stmia 首字：只报摘要标签 tile，记录当前文本。"""
+    global _summary_store_hits
+    r3 = regs.get("r3", 0)
+    if r3 & 0x1F:
+        return
+    if not (0x06008000 <= r3 < 0x0600A000):
+        return
+    t0 = (r3 - 0x06008000) // 32
+    if t0 not in (0x27, 0x29, 0x2B, 0x37, 0x39, 0x3B):
+        return
+    _summary_store_hits += 1
+    st = _summary_last.copy()
+    winptr = _summary_window_ptr(gdb)
+    win = _read_mem(gdb, winptr, 0x28) if winptr else b""
+    if len(win) >= 0x28:
+        cur = (win[0x1A], win[0x1B], win[0x1C], win[0x1D],
+               u16(win, 0x14))
+    else:
+        cur = ("?",) * 5
+    ctx.log(
+        "\n[SummaryStore #%d] tile=0x%02X addr=0x%08X "
+        "curX=%s curTX=%s curY=%s curTY=%s index=%s "
+        "lastLeft=%s lastTop=%s lastStr=%r lastHex=%s"
+        % (_summary_store_hits, t0, r3, cur[0], cur[1], cur[2], cur[3],
+           cur[4], st.get("left"), st.get("top"), st.get("str"),
+           st.get("hex"))
+    )
+
+
+@handler("SummaryStore1")
+def _on_summary_store1(gdb, regs, ctx, cfg):
+    _on_summary_store(gdb, regs, ctx, cfg)
+
+
+@handler("SummaryStore2")
+def _on_summary_store2(gdb, regs, ctx, cfg):
+    _on_summary_store(gdb, regs, ctx, cfg)
+
+
+@handler("SummaryStore3")
+def _on_summary_store3(gdb, regs, ctx, cfg):
+    _on_summary_store(gdb, regs, ctx, cfg)
+
+
+@handler("SummaryTaken")
+def _on_summary_taken(gdb, regs, ctx, cfg):
+    if not _summary_last:
+        return
+    col = regs.get("r1", 0)
+    t0 = regs.get("r2", 0)
+    usedp = regs.get("r3", 0)
+    if t0 not in (0x27, 0x29, 0x2B, 0x37, 0x39, 0x3B):
+        return
+    word = u32(_read_mem(gdb, usedp + (t0 >> 5) * 4, 4), 0)
+    marked = bool(word & (1 << (t0 & 31)))
+    winptr = _summary_window_ptr(gdb)
+    row17 = ""
+    if winptr:
+        win = _read_mem(gdb, winptr, 0x28)
+        tpl = u32(win, 0) if len(win) >= 4 else 0
+        tplraw = _read_mem(gdb, tpl, 0x14) if tpl else b""
+        tmap = u32(tplraw, 0x10) if len(tplraw) >= 0x14 else 0
+        if tmap:
+            row17 = " ".join(
+                "%d:%04X" % (x, u16(_read_mem(gdb, tmap + (17 * 32 + x) * 2, 2), 0))
+                for x in range(1, 5)
+            )
+    ctx.log(
+        "\n[SummaryTaken] col=%s t0=0x%03X usedp=0x%08X marked=%s "
+        "LR=0x%08X curX=%s curTX=%s lastStr=%r row17=%s"
+        % (col, t0, usedp, marked, regs.get("r14", 0) & ~1,
+           _read_mem(gdb, winptr + 0x1A, 1)[0] if winptr else "?",
+           _read_mem(gdb, winptr + 0x1B, 1)[0] if winptr else "?",
+           _summary_last.get("str"), row17)
+    )
+
+
+@handler("SummaryTakenRet")
+def _on_summary_taken_ret(gdb, regs, ctx, cfg):
+    if not _summary_last:
+        return
+    ctx.log(
+        "\n[SummaryTakenRet] ret=%s lastLeft=%s lastTop=%s lastStr=%r"
+        % (regs.get("r0", 0), _summary_last.get("left"),
+           _summary_last.get("top"), _summary_last.get("str"))
+    )
+
+
+@handler("SummaryWindowCheck")
+def _on_summary_window_check(gdb, regs, ctx, cfg):
+    if not _summary_last:
+        return
+    win = regs.get("r0", 0)
+    tpl = u32(_read_mem(gdb, win, 4), 0) if win else 0
+    ctx.log(
+        "\n[SummaryWindowCheck] win=0x%08X tpl=0x%08X lastLeft=%s lastTop=%s lastStr=%r"
+        % (win, tpl, _summary_last.get("left"), _summary_last.get("top"),
+           _summary_last.get("str"))
+    )
+
+
+@handler("SummaryTakenRet2")
+def _on_summary_taken_ret2(gdb, regs, ctx, cfg):
+    _on_summary_taken_ret(gdb, regs, ctx, cfg)
+
+
+@handler("SummaryTakenRet3")
+def _on_summary_taken_ret3(gdb, regs, ctx, cfg):
+    _on_summary_taken_ret(gdb, regs, ctx, cfg)
+
+
 @handler("TrainerEye_DetailLineY")
 def _on_te_detail_line_y(
     gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]

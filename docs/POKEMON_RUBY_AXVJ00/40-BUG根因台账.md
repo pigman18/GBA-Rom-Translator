@@ -1919,3 +1919,33 @@ origin 同页可停留查看。
 - 标签首字仍被旧字覆盖：`grid_clear_summary_label_cells()` 清 1..4 列
   未见效，待继续查 tile/arena 残墨。
 - 产物 `F68A2054…`，`game.bin` `00695674…`；`pokemon_menu` 95 帧、`save` 通过。
+
+### BUG-43 GDB 取证（2026-12-06 晚，未定案）
+
+- GDB 点：`SummaryMoveTextIn/Out`、`SummaryStore`、`SummaryTaken`。
+- run `bug42_summary_move_detail/20261206T202819_645368`：
+  - 标签「命中」row17 col2..4 的 tilemap = `D027/D029/D02B`；
+  - 描述文本在 col18、t0=0x027 打印时，`SummaryStore` 写入
+    `0x060084E0`（tile 0x027），即标签「命」的 tile；
+  - 同一时刻 `SummaryTaken` 的 row17 仍是 `D027/D029/D02B`。
+- 已确认现象：描述 12px 字模复用了标签 tile 0x027。
+- 已试未生效：摘要窗 `grid_tile_taken` 严格判定 + 奇偏移双列回退；
+  hook 已回退到 `db52ce4`，只保留数字前导空格清格修复。
+- 下一步：按当前构建的实际 `grid_emit` 地址断点，确认
+  `grid_tile_taken` 返回值与迁移分支；不要再用旧地址猜。
+
+### BUG-43 最终修复（2026-12-06，bot 验证）
+
+- 根因①：摘要数字串是 `00 A8 A6 FF`（前导空格 + 75）；非 buffered 空格
+  只推进不重绘，100 的前导 1 留下。修法：摘要数字窗模板 `0x081BB5BC`
+  的空格先 `grid_clear_current_cell()` 再推进。
+- 根因②：GDB `SummaryStore` 证明描述 12px 字模在 col18/t0=0x027 写
+  tile 0x027，而 row17 标签「命中」的 tilemap 是 D027/D029/D02B；
+  标签首字被描述字模覆盖。修法：摘要 `curX=2/ty17/t0 0x027..0x02D`
+  的标签字模固定写 charBase 末尾 `0x3C0..0x3C7`（tilemap 未引用、
+  VRAM 全空，GDB 实证），描述继续用 0x027。
+- 验证：`bug42_summary_move_detail/20261206T211740_075517` 帧 197
+  `威力 --- / 命中 75` + 完整「命中」；帧 112 `20/100` 正常；
+  `pokemon_menu` 95 帧、`save` 33 帧通过。
+- 产物 `38D23F9F…`，`game.bin` `9F7BB2B8…`。
+- 状态：bot 通过，待实机验收。

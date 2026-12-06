@@ -1909,6 +1909,13 @@ origin 同页可停留查看。
   是否被正确清掉也需要 GDB 逐格确认。
 - 不在本文写定论；下一步先反汇编/抓 `FC 13` 前后的 cursor 字段与 tilemap。
 
-### 状态
+### 状态（部分修复 2026-12-06）
 
-**已记录，待修**。场景已扩到 move3/move4，修复后直接复用该场景验收。
+- 数字串实测：麻痹粉命中串是 `00 A8 A6 FF`（前导空格 + 7/5）；
+  非 buffered 空格只推进不重绘 ⇒ 旧 100 的前导 1 留下。
+- 修法：`grid_is_summary_number_window()` 识别模板 `0x081BB5BC`，
+  空格先 `grid_clear_current_cell()` 再推进。修复后
+  `bug42_summary_move_detail/20261206T195914_497121` 帧 197 已是 75。
+- 标签首字仍被旧字覆盖：`grid_clear_summary_label_cells()` 清 1..4 列
+  未见效，待继续查 tile/arena 残墨。
+- 产物 `F68A2054…`，`game.bin` `00695674…`；`pokemon_menu` 95 帧、`save` 通过。

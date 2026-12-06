@@ -1303,6 +1303,52 @@ static void grid_clear_msgbox_area(TextPrinter *win, unsigned ty0, unsigned nrow
     }
 }
 
+/* 清当前光标格（tilemap 表项 → 空白 tile），用于摘要「威力/命中」数字窗
+ * 的前导空格：原版空格会 DrawSpace 擦掉旧数字，我们的非 buffered 空格
+ * 过去只推进不重绘，导致 100→75 留下前导 1（BUG-43）。 */
+static void grid_clear_current_cell(TextPrinter *win)
+{
+    const uint8_t *tpl = win_template(win);
+    uint16_t *map;
+    unsigned x, y;
+
+    if (!tpl || grid_is_buffered(win))
+        return;
+    map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+    if (!map)
+        return;
+    x = (unsigned)win_u8(win, WIN_CURSOR_X)
+      + (unsigned)win_u8(win, WIN_CURSOR_TILE_X);
+    y = grid_cursor_ty(win);
+    if (x < GRID_TILEMAP_W)
+        grid_tilemap_set(map, x, y,
+                         (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u));
+}
+
+static int grid_is_summary_window(TextPrinter *win);   /* 定义在下方模板区 */
+
+/* 摘要左侧「威力/命中」标签行：模板与招式名共用，且 12px 标签会
+ * 留下上一招/上一标签的 tile 残墨。打印新标签前清掉 1..4 列 4 格
+ * （只对 cursorX==1 的摘要标签窗生效，不动招式名 cursorX=15）。 */
+static void grid_clear_summary_label_cells(TextPrinter *win)
+{
+    const uint8_t *tpl = win_template(win);
+    uint16_t *map;
+    unsigned x, y;
+
+    if (!tpl || grid_is_buffered(win) || !grid_is_summary_window(win))
+        return;
+    if (win_u8(win, WIN_CURSOR_X) != 1u)
+        return;
+    map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
+    if (!map)
+        return;
+    y = grid_cursor_ty(win);
+    for (x = 1u; x <= 4u; ++x)
+        grid_tilemap_set(map, x, y,
+                         (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u));
+}
+
 /* =====================================================================
  * 换段清页（BUG-21，2026-12-02）
  *
@@ -1606,6 +1652,14 @@ static int grid_is_summary_window(TextPrinter *win)
     return p == (uintptr_t)SUMMARY_MOVES_TEMPLATE
         || p == (uintptr_t)SUMMARY_INFO_TEMPLATE
         || p == (uintptr_t)SUMMARY_DETAIL_TEMPLATE;
+}
+
+static int grid_is_summary_number_window(TextPrinter *win)
+{
+    const uint8_t *tpl = win_template(win);
+
+    return tpl != 0
+        && (((uintptr_t)tpl & ~1u) == (uintptr_t)SUMMARY_MOVES_TEMPLATE);
 }
 
 
@@ -2447,6 +2501,16 @@ static void grid_draw_pcs(TextPrinter *win, uint8_t glyph, unsigned phase,
             grid_fill_blank_cell(win);
             return;
         }
+        /* BUG-43：摘要「威力/命中」数字窗的前导空格必须真的清掉旧数字。
+         * 这类串是 `00 A8 A6 FF`（100 → " 75"），原版空格会 DrawSpace
+         * 擦格；我们的非 buffered 空格过去只推进，留下前导 1 → 175/190。
+         * 只对摘要数字窗模板 0x081BB5BC 生效，不动普通 12px 文字窗。 */
+        if (grid_is_summary_number_window(win)) {
+            grid_clear_current_cell(win);
+            win_set_u8(win, WIN_CURSOR_TILE_X,
+                       (uint8_t)(win_u8(win, WIN_CURSOR_TILE_X) + 1u));
+            return;
+        }
         win_set_u8(win, WIN_CURSOR_TILE_X,
                    (uint8_t)(win_u8(win, WIN_CURSOR_TILE_X) + 1u));
         /* textMode 0 直写：空格也占一格，TILE_OFFSET 必须同步 +2。
@@ -2789,6 +2853,9 @@ int PrintNextChar_Hook(TextPrinter *win)
     }
     p = text + index;
     c = *p;
+
+    if (index == 0u)
+        grid_clear_summary_label_cells(win);
 
     /* BUG-19：消息框 = 左对齐(cursorX<10) 且位于屏幕下半(ty>=15)。
      * 左上的「取出/寄存」菜单虽也左对齐但 ty 小 → 排除；开始菜单右置(cursorX≈23) → 排除。

@@ -1628,4 +1628,4 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
   `game.bin` 字节不变（`ac502545…`），标准产物仍 `9D15802A…`。
 - 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，
   SHA256 `9D15802A0109C7B5544591A19100DBC75646F0E315238FBAB8E045856FFB2B5D`。
-- 用户已实机验收；BUG-37 commit `a893f9d`，随后文件命名重命名 commit。
+- 用户已实机验收；BUG-37 commit `a893f9d`，文件命名重命名 commit `bcc8514`。

@@ -1334,12 +1334,39 @@ static void grid_clear_current_cell(TextPrinter *win)
 
 static int grid_is_summary_window(TextPrinter *win);   /* 定义在下方模板区 */
 
+/* 字符串里是否还有可打印字形（F7/PCS）。空串/只有 FC 控制码 → 0。
+ * BUG-44：状态标签改成专用 tile 直写后，游戏原来的「状态」串被置空；
+ * 它的摘要窗仍会在 row17 触发下面的 1..4 列清格，把 C 行 Lv 数字的
+ * 下半片清掉（实测 tile 0x21D 被写成 D002）。空串跳过清格即可。 */
+static int grid_text_has_visible(const uint8_t *text)
+{
+    unsigned i = 0u;
+
+    if (!text)
+        return 0;
+    while (i < 64u && text[i] != 0xFFu) {
+        uint8_t c = text[i];
+
+        if (c == 0xF7u && i + 3u < 64u)
+            return 1;
+        if (c == 0xFCu) {
+            i += 2u + fc_arg_count((i + 1u < 64u) ? text[i + 1u] : 0u);
+            continue;
+        }
+        if (c < 0xFAu)
+            return 1;
+        ++i;
+    }
+    return 0;
+}
+
 /* 摘要左侧「威力/命中」标签行：模板与招式名共用，且 12px 标签会
  * 留下上一招/上一标签的 tile 残墨。打印新标签前清掉 1..4 列 4 格
  * （只对 cursorX==1 的摘要标签窗生效，不动招式名 cursorX=15）。 */
 static void grid_clear_summary_label_cells(TextPrinter *win)
 {
     const uint8_t *tpl = win_template(win);
+    const uint8_t *text;
     uint16_t *map;
     unsigned x, y;
 
@@ -1347,10 +1374,19 @@ static void grid_clear_summary_label_cells(TextPrinter *win)
         return;
     if (win_u8(win, WIN_CURSOR_X) != 1u)
         return;
+    text = (const uint8_t *)(uintptr_t)win_u32(win, WIN_TEXT_PTR);
+    if (!grid_text_has_visible(text))
+        return;
     map = (uint16_t *)(void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
     if (!map)
         return;
     y = grid_cursor_ty(win);
+    /* 只服务「威力/命中」标签行（top=15/17）。摘要页还有 cursorX==1 的
+     * 「/种族名」打印（top=14）；若在这里一并清 1..4 列，会把种族名
+     * 前 3 字的上半格擦成空白（GDB 写监视 0x0600F384：D1B9 → D002），
+     * 屏上只剩下半截，形成「サボテン+仙人掌」式的错位残字。 */
+    if (y != 15u && y != 17u)
+        return;
     for (x = 1u; x <= 4u; ++x)
         grid_tilemap_set(map, x, y,
                          (uint16_t)(win_u16(win, WIN_TILE_BASE) + 1u));

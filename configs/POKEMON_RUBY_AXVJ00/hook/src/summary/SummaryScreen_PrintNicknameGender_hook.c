@@ -58,6 +58,9 @@ static const uint8_t s_slash_str[] = { 0xBAu, 0xFFu };
 #define VRAM_TILE_ADDR 0x06008000u    /* BG0CNT char base 2 → 0x8000 */
 #define JP_FONT3_ADDR  0x081B6D2Cu    /* GetGlyphTilePointers font3 基址（原版 8x16 4bpp） */
 #define POOL_TILE      0x212u         /* 专用 24 格：0x212..0x229 */
+#define STATUS_LABEL_TILE 0x22Au      /* 状态标签专用 6 格：0x22A..0x22F */
+#define STATUS_LABEL_PAL  0x0Du
+#define NORMAL_FONT_ADDR  0x09000000u /* 中文 Normal 12px 字库 */
 #define LV_FIRST_COL   4u
 #define CLEAR_LAST_COL 8u             /* 清屏右界；性别实际位置 = 等级数字后空一格 */
 
@@ -119,6 +122,112 @@ static void put_line_c_glyph(unsigned col, unsigned digit, unsigned palbank)
     BG0_TEXT_MAP[17u * 32u + col] = (uint16_t)(maptile | 1u);
 }
 
+/* 状态标签「状态」直写：2 个 12px 汉字，占 3 个 tile 列（第 2 字 phase=4
+ * 与第 1 字共用中间列）。字模来自中文 Normal 字库，写进 0x22A..0x22F，
+ * BG0 map row18/19 col1..3。这样不经过共享文本窗，不会覆盖标题/昵称的 tile。 */
+/* 对战技能页的「威力/命中」框是 BG1 预渲染窗口，map base 0x06005800
+ * （BG1CNT=0x4A01：32×32 屏块，行距 32 个半字）。
+ * 原图左缘在 col1（x8），BUG-28 把球移到 x0..16 后，球左半 x0..7 会露在
+ * 框外。这里把 col1 的左边框复制到 col0、col1 改成原来的内区 col2，
+ * 等于把框向左拉长 8px；幂等：只在 col1 还是顶左角 0x302E 时执行。
+ *
+ * ★ 调用点不在名字钩子：名字/左卡只在信息页重绘，切到对战技能页后钩子
+ *   不再运行（GDB 写监视 0x06005B42 证实写入者是 page2 任务 0x0809DAC0
+ *   的 DMA，LR=0x08077C3E）。所以从 SummaryTask_After（[S07] 派发器返回处）
+ *   在任务跑完、BG1 map 已 DMA 好之后补一次。 */
+static void extend_moves_box_bg1(void)
+{
+    volatile uint16_t *map = (volatile uint16_t *)0x06005800u;
+    unsigned row;
+
+    if (map[13u * 32u + 1u] != 0x302Eu)
+        return;
+    for (row = 13u; row <= 19u; ++row) {
+        uint16_t edge = map[row * 32u + 1u];
+        uint16_t inner = map[row * 32u + 2u];
+
+        map[row * 32u + 0u] = edge;
+        map[row * 32u + 1u] = inner;
+    }
+}
+
+/* 框已画好 = 详情已打开：BG1 顶左角 0x302E 在 row13 col1。列表页该格是 0。 */
+static int moves_detail_open(void)
+{
+    return ((volatile uint16_t *)0x06005800u)[13u * 32u + 1u] == 0x302Eu;
+}
+
+/* 详情页要清掉 BG0 直写的「状态」：BG0 优先级 0 高于 BG1 的 1，
+ * 不清会压在威力/命中框上（实测底排残影）。0xF000 = tile0/pal F（透明），
+ * 与框架里其它空白项一致。 */
+static void clear_status_label(void)
+{
+    unsigned c;
+
+    for (c = 0u; c < 3u; ++c) {
+        BG0_TEXT_MAP[18u * 32u + 1u + c] = 0xF000u;
+        BG0_TEXT_MAP[19u * 32u + 1u + c] = 0xF000u;
+    }
+}
+
+static void put_status_label(void)
+{
+    static const uint16_t gid[2] = { 0x0EE3u, 0x0AADu }; /* 状, 态（0x0AAD 才是字库里的态） */
+    uint8_t buf[3][16][4];
+    const uint8_t *font;
+    volatile uint32_t *dst;
+    const uint32_t *src;
+    uint16_t maptile;
+    unsigned g, sx, sy, c, k, x, y;
+
+    for (c = 0u; c < 3u; ++c)
+        for (y = 0u; y < 16u; ++y)
+            for (k = 0u; k < 4u; ++k)
+                buf[c][y][k] = 0u;
+
+    for (g = 0u; g < 2u; ++g) {
+        font = (const uint8_t *)(uintptr_t)(NORMAL_FONT_ADDR
+                                            + (uint32_t)gid[g] * 128u);
+        for (sy = 0u; sy < 16u; ++sy) {
+            for (sx = 0u; sx < 12u; ++sx) {
+                unsigned tile = (sx >> 3) * 2u + (sy >> 3);
+                unsigned off = tile * 32u + (sy & 7u) * 4u + ((sx & 7u) >> 1);
+                uint8_t b = font[off];
+                uint8_t n = (sx & 1u) ? (uint8_t)(b >> 4) : (uint8_t)(b & 0x0Fu);
+                uint8_t v = (n == 0x0Fu) ? 1u : ((n == 0x0Eu) ? 8u : 0u);
+                unsigned dx = g * 12u + sx;
+                unsigned col = dx >> 3;
+                unsigned bit = dx & 7u;
+                unsigned bi = bit >> 1;
+                uint8_t old = buf[col][sy][bi];
+
+                if (bit & 1u)
+                    old = (uint8_t)((old & 0x0Fu) | (uint8_t)(v << 4));
+                else
+                    old = (uint8_t)((old & 0xF0u) | v);
+                buf[col][sy][bi] = old;
+            }
+        }
+    }
+
+    for (c = 0u; c < 3u; ++c) {
+        dst = (volatile uint32_t *)(uintptr_t)(
+            VRAM_TILE_ADDR + (uint32_t)(STATUS_LABEL_TILE + 2u * c) * 32u);
+        src = (const uint32_t *)(const void *)&buf[c][0][0];
+        for (k = 0u; k < 8u; ++k)
+            dst[k] = src[k];
+        dst = (volatile uint32_t *)(uintptr_t)(
+            VRAM_TILE_ADDR + (uint32_t)(STATUS_LABEL_TILE + 2u * c + 1u) * 32u);
+        src = (const uint32_t *)(const void *)&buf[c][8][0];
+        for (k = 0u; k < 8u; ++k)
+            dst[k] = src[k];
+        maptile = (uint16_t)(((uint16_t)STATUS_LABEL_PAL << 12)
+                             | (uint16_t)(STATUS_LABEL_TILE + 2u * c));
+        BG0_TEXT_MAP[18u * 32u + 1u + c] = maptile;
+        BG0_TEXT_MAP[19u * 32u + 1u + c] = (uint16_t)(maptile | 1u);
+    }
+}
+
 void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
 {
     unsigned lv, h = 0u, t = 0u, o, col;
@@ -161,6 +270,10 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
         put_line_c_glyph(col, 0x10u, 0x0Bu);
     else if (g == 0xFEu)
         put_line_c_glyph(col, 0x11u, 0x0Cu);
+
+    /* 信息页/能力页等：画直写「状态」。对战技能页的清除/还原由
+     * SummaryTask_After 在整页任务跑完后处理（见文件末）。 */
+    put_status_label();
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -197,16 +310,105 @@ static void extend_bg3_block(volatile uint16_t *map)
         map[ty * 32 + 9] = 0x001Cu;
     }
 
-    map[18 * 32 + 0] = 0x080Fu;
-    for (tx = 1; tx <= 8; tx++)
-        map[18 * 32 + tx] = 0x081Au;
-    map[18 * 32 + 9] = 0x080Cu;
+    /* BUG-44：卡片内区只到 row17；row18 留给下移后的状态小框，
+     * 不再写卡片底边。状态框自己的上边框就是视觉收边。 */
 }
 
 void SummaryPanel_ExtendBg3(void)
 {
     extend_bg3_block(BG3_MAP_BLOCK0);
     extend_bg3_block(BG3_MAP_BLOCK1);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ * BUG-44 详情页（page 2 且 BG1 威力/命中框已出现）：
+ *   · 状态小框在 BG3 row18/19。详情页 BG1 框底排 row19 有透明像素，会
+ *     透出 BG3 的状态框模板（0x08397614：0804×6/0017×3/080B），形成
+ *     白/紫残影，所以详情页把 row19 刷成棕色 0x0001。关掉详情后，
+ *     有状态框的怪（row18 首格 = 0x0004）恢复模板，紫色卡片底边才和
+ *     进详情前一致；无状态框的怪（row18 = 0x0001）保持棕色。
+ *   · BG0 直写的「状态」优先级 0，会压在 BG1 框上，详情页清掉；列表页
+ *     每帧重画（幂等）。
+ *   · 状态图标是 OAM。不能认 0x02021DA0 那个字节（runtime 读到 0，
+ *     对应的 gSprites[0] 是右栏图标）。可靠做法：在 gSprites 里找
+ *     template == 0x083975C8 的那一个（扫描实测唯一，struct 0x02020224，
+ *     id=8），置 +0x3E bit2 invisible；离开详情清掉。
+ * ───────────────────────────────────────────────────────────────────── */
+#define STATUS_BOX_COLS      10u
+#define GSPRITES_BASE        0x02020004u
+#define SPRITE_STRIDE        0x44u
+#define SPRITE_COUNT         65u
+#define STATUS_ICON_TEMPLATE 0x083975C8u
+
+static void hide_bg3_status_row19(void)
+{
+    unsigned c;
+
+    for (c = 0u; c < STATUS_BOX_COLS; ++c)
+        BG3_MAP_BLOCK0[19u * 32u + c] = 0x0001u;
+}
+
+/* 关掉详情回到列表页：有状态小框的怪要把 row19 恢复成模板第二排
+ * （0x08397614：0804×6 / 0017×3 / 080B），否则紫色卡片底边变棕。
+ * 没状态小框的怪（row18 不是模板首格 0x0004）保持棕色，避免凭空
+ * 多出半个白胶囊。 */
+static void restore_bg3_status_row19(void)
+{
+    const uint16_t *src = (const uint16_t *)(uintptr_t)0x08397614u;
+    int has_box = BG3_MAP_BLOCK0[18u * 32u] == 0x0004u;
+    unsigned c;
+
+    for (c = 0u; c < STATUS_BOX_COLS; ++c)
+        BG3_MAP_BLOCK0[19u * 32u + c] = has_box ? src[c] : 0x0001u;
+}
+
+static void set_status_icon_visible(int visible)
+{
+    unsigned i;
+
+    for (i = 0u; i < SPRITE_COUNT; ++i) {
+        uintptr_t base = GSPRITES_BASE + (uint32_t)i * SPRITE_STRIDE;
+        volatile uint16_t *flags;
+
+        if (*(volatile uint32_t *)(base + 0x14u) != STATUS_ICON_TEMPLATE)
+            continue;
+        flags = (volatile uint16_t *)(base + 0x3Eu);
+        if (visible)
+            *flags = (uint16_t)(*flags & (uint16_t)~4u);
+        else
+            *flags = (uint16_t)(*flags | 4u);
+        return;
+    }
+}
+
+/* 详情页关掉后，游戏只擦不重画 C 行 col3 的「Lv」小字（GDB 写监视
+ * 0x0600F046：Erase 0x0806F1A0 从 0x0809D5E2 写入 F000，之后没有回画）。
+ * 0x0809C348(glyph,left,top) 是游戏自己的直接 tilemap 写法
+ * （0x0809C310 写 0x0600F000 + top*64 + left*2，tile = F000|0x200|glyph*2），
+ * 卡片重画时就是 0x0809C478 用 (3,3,0x10) 调它。这里原样补回。
+ * 只在 C 行确有数字（col4 仍指向 D 调色板的 0x212..0x229 字模）时补，
+ * 蛋页 C 行被清空 → 不会凭空多出 Lv。 */
+static void restore_lv_label_if_needed(void)
+{
+    uint16_t v = BG0_TEXT_MAP[16u * 32u + 4u];
+
+    if ((v & 0xF000u) != 0xD000u)
+        return;
+    if ((v & 0x03FFu) < POOL_TILE || (v & 0x03FFu) > (POOL_TILE + 23u))
+        return;
+    ((void (*)(uint32_t, uint32_t, uint32_t))(0x0809C348u | 1u))(3u, 3u, 0x10u);
+}
+
+/* 详情关掉后，BG1 的 col1.. 会被游戏清回列表页状态，但我们插进去的
+ * col0 不归它管，会留下一条 8px 蓝边（还挡住精灵球左半）。列表页/
+ * 其它页的 col0 原值都是 0x3000，补回去即可。 */
+static void restore_moves_box_bg1_col0(void)
+{
+    volatile uint16_t *map = (volatile uint16_t *)0x06005800u;
+    unsigned row;
+
+    for (row = 13u; row <= 19u; ++row)
+        map[row * 32u + 0u] = 0x3000u;
 }
 
 /* 页面开场任务 0x0809D7E4（page=1）会把 BG3 ty17..20 刷成棕色 0x0001，
@@ -218,13 +420,35 @@ void SummaryPanel_ExtendBg3(void)
  * ★ 只认槽位地址不够：0x03004A78 是通用任务槽，开机时地图任务也在这里
  *   （实测 record+0 = 0x08066789），旧版 S07 会把紫块写进地图的 BG3 map，
  *   启动首帧就出现品红/浅蓝块。必须同时核对 record+0 的**任务函数指针**
- *   是否为页面开场任务 0x0809D7E5（Task_New 在 0x0809DA76..DA7A 装入，
- *   带 Thumb 位）。这是任务身份，不是坐标/窗口字段猜测。 */
+ *   是否为摘要页任务（信息页 0x0809D7E5 / 对战技能页 0x0809DAC1，Task_New
+ *   装入时带 Thumb 位）。这是任务身份，不是坐标/窗口字段猜测。 */
 void SummaryTask_After(uint32_t record)
 {
+    uint32_t fn;
+
     if (record != 0x03004A78u)
         return;
-    if ((*(volatile uint32_t *)record & ~1u) != 0x0809D7E4u)
+    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战技能页任务（page 2）。
+     * runtime 实测 0x03004A78+0 在详情页 = 0x0809DAC1（带 Thumb 位）。 */
+    fn = *(volatile uint32_t *)record & ~1u;
+    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u)
         return;
     SummaryPanel_ExtendBg3();
+
+    /* page 2 = 对战技能页（列表或详情）。详情页 BG1 框盖上左下角，
+     * 状态框/标签/图标都要让位；列表页则恢复。 */
+    if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 2u && moves_detail_open()) {
+        extend_moves_box_bg1();
+        clear_status_label();
+        hide_bg3_status_row19();
+        set_status_icon_visible(0);
+    } else {
+        if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 2u) {
+            restore_moves_box_bg1_col0();
+            restore_bg3_status_row19();
+            put_status_label();
+            set_status_icon_visible(1);
+        }
+        restore_lv_label_if_needed();
+    }
 }

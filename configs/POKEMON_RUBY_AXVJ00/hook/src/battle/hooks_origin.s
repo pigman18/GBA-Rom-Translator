@@ -52,16 +52,16 @@
 ;           → 换成「species 查中文名表写完整名」，绕开 nickname[10] 截断。
 ;   hook B  0x08042536  → 跳过 0x08042536..0x080425A6 整段 0x2B 覆盖，
 ;           直接到 0x080425A8（第二段 EWRAM→VRAM 拷贝，那一段是需要的）。
-;   逻辑见 src/battle/NickFullName_entry.s。
+;   逻辑见 src/battle/MonName_HealthboxCopy_entry.s。
 ; =============================================================================
 
 ; hook A：0x08042440 → 0x081B5060（距 1.45MB，bl 可达）
 .org 0x08042440
-    bl NickFullName_Tramp
+    bl MonName_HealthboxCopy_Tramp
 
 .org 0x081B5060
-NickFullName_Tramp:
-    ldr r3, =(NickFullName_Hook | 1)
+MonName_HealthboxCopy_Tramp:
+    ldr r3, =(MonName_HealthboxCopy_Hook | 1)
     bx  r3
 .pool
 
@@ -69,11 +69,11 @@ NickFullName_Tramp:
 ;   ★ 覆盖 0x08042536..0x08042538（movs r5,#3 / movs r7,#0 / cmp r7,r8 之前）
 ;   只覆盖 4 字节，保留 0x0804253A 起的 cmp/bcs（虽然被跳过，但保持字节完整性）
 .org 0x08042536
-    bl NickSkipTiler_Tramp
+    bl MonName_HealthboxCopy_SkipTiler_Tramp
 
 .org 0x081B5070
-NickSkipTiler_Tramp:
-    ldr r3, =(NickSkipTiler_Hook | 1)
+MonName_HealthboxCopy_SkipTiler_Tramp:
+    ldr r3, =(MonName_HealthboxCopy_SkipTiler_Hook | 1)
     bx  r3
 .pool
 
@@ -92,11 +92,11 @@ NickSkipTiler_Tramp:
 ; 每轮仍按原版 64B 步进（r5=0..r8-1），渲染侧 p0/p1 的咬合逻辑负责
 ; 让相邻字共享边界单元（见 PrintNextChar_hook.c 的 grid_emit buffered 分支）。
 .org 0x080425CC
-    bl NickCopyCells_Tramp
+    bl MonName_HealthboxCopy_CopyCells_Tramp
 
 .org 0x081B5080
-NickCopyCells_Tramp:
-    ldr r3, =(NickCopyCells_Hook | 1)
+MonName_HealthboxCopy_CopyCells_Tramp:
+    ldr r3, =(MonName_HealthboxCopy_CopyCells_Hook | 1)
     bx  r3
 .pool
 
@@ -115,11 +115,11 @@ NickCopyCells_Tramp:
 ;   返回地址 0x0804264E = bge.n ⇒ 跳 0x0804264F（bx 清 bit0 落回 0x0804264E）
 ; =============================================================================
 .org 0x0804264A
-    bl NickCopyCellsAlt_Tramp
+    bl MonName_HealthboxCopy_CopyCellsAlt_Tramp
 
 .org 0x081B5088
-NickCopyCellsAlt_Tramp:
-    ldr r3, =(NickCopyCellsAlt_Hook | 1)
+MonName_HealthboxCopy_CopyCellsAlt_Tramp:
+    ldr r3, =(MonName_HealthboxCopy_CopyCellsAlt_Hook | 1)
     bx  r3
 .pool
 
@@ -231,7 +231,7 @@ StrEndUnlim_Tramp:
 ;
 ; ★ 结论：nickname[10] 是 Gen3 定长字段，中文 4B/字塞不下。
 ;   这条路径**必须保留原版截断**，长名字正确做法是走 species 查表
-;   （NickFullName_Hook 在 0x08042440 已经这么做了），不能放开写入长度。
+;   （MonName_HealthboxCopy_Hook 在 0x08042440 已经这么做了），不能放开写入长度。
 ;
 ; 原样恢复 StringGetEnd10 调用：
 .org 0x08042436
@@ -337,7 +337,7 @@ NickSlot2_Tramp:
 ; 在 GetMonData(0x08039F24) 设断点跑 battle_kill，统计 mode==2(NICKNAME) 的
 ; 调用者 LR，共 21 次，分布：
 ;   0x0806B370  12 次  （背包/其他）
-;   0x08042434   3 次  （血条框，已有 NickFullName hook）
+;   0x08042434   3 次  （血条框，已有 MonName_HealthboxCopy hook）
 ;   0x0811C7AE   2 次  （遭遇文本，已有 NickSlot hook）
 ;   0x0811C9E6   2 次  ← ★ 本 hook 目标：战斗对话框 \0C/\0F
 ;   0x0802BCAE / 0x08030CCA  各 1
@@ -358,8 +358,8 @@ NickSlot2_Tramp:
 ; ── 为什么必须换数据源 ────────────────────────────────────────────────
 ; nickname[10] 是 Gen3 存档定长字段，存的是**日文原名**（本项目铁律：
 ; 存档绝不改成中文，否则串回日版乱码）。所以对话框读到的是
-; `バシャーモ`，而血条框因为走了 NickFullName 才显示「火焰鸡」。
-; 本 hook 与 NickSlot / NickFullName 同一套做法：读 species 查中文名表，
+; `バシャーモ`，而血条框因为走了 MonName_HealthboxCopy 才显示「火焰鸡」。
+; 本 hook 与 NickSlot / MonName_HealthboxCopy 同一套做法：读 species 查中文名表，
 ; 存档一个字节都不碰。
 ;
 ; ── 跳转方式 ──────────────────────────────────────────────────────────

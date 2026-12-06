@@ -143,12 +143,35 @@ uint8_t *MonName_HealthboxCopy(uint8_t *dst, uint32_t mon)
     disp = MonName_ForDisplay(species, nick);
     if (!disp)
         disp = nick;
-    for (i = 0u; i < 40u; ++i) {
-        dst[i] = disp[i];
-        if (disp[i] == 0xFFu)
-            return dst + i;
+    /* 血条名字区只有 6 个 64B 单元；原版给性别符号留最后一格，
+     * 名字最多 5 个字形。这里必须按字形截断：6 个拉丁字（ODDISH）
+     * 全写进去会把性别挤到第 7 格，实机就是名字框左侧旧性别 +
+     * 上方横线（BUG-39）。F7 汉字按 4B 一个字形计。 */
+    i = 0u;
+    {
+        unsigned glyphs = 0u;
+
+        while (i < 40u && glyphs < 5u) {
+            uint8_t c = disp[i];
+
+            if (c == 0xFFu)
+                break;
+            if (c == 0xF7u && i + 1u < 40u && disp[i + 1u] == 0u) {
+                if (i + 3u >= 40u)
+                    break;
+                dst[i] = disp[i];
+                dst[i + 1u] = disp[i + 1u];
+                dst[i + 2u] = disp[i + 2u];
+                dst[i + 3u] = disp[i + 3u];
+                i += 4u;
+            } else {
+                dst[i] = c;
+                i += 1u;
+            }
+            ++glyphs;
+        }
     }
-    dst[40] = 0xFFu;
-    return dst + 40;
+    dst[i] = 0xFFu;
+    return dst + i;
 }
 

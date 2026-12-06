@@ -1,17 +1,17 @@
 ; Auto-generated from out/game.map - do not edit
-CreateMonName_Hook equ 0x08802c60
+CreateMonName_Hook equ 0x08802c94
 MonName_HealthboxCopy equ 0x088023c0
 GetMonNickname_Hook equ 0x08802364
 MonName_ForDisplay equ 0x08802248
 MonName_ReverseLookupJp equ 0x088022e0
-PlaceholderString_Hook equ 0x08802598
+PlaceholderString_Hook equ 0x088025cc
 MapName_DisplayCellLength equ 0x08800018
 UnusedPrintMonName_Hook equ 0x0880031c
 UnusedPrintDecimalNum_Hook equ 0x08800328
 SummaryScreen_PrintTrainerMemo_Hook equ 0x08800334
 SummaryScreen_NameLayoutTiles_Hook equ 0x08800340
-SummaryPanel_ExtendBg3 equ 0x08803584
-SummaryTask_After equ 0x088035a0
+SummaryPanel_ExtendBg3 equ 0x088035b8
+SummaryTask_After equ 0x088035d4
 DrawOptionMenuChoice_Hook equ 0x0880034c
 PokeNav_PrintMenuTip_Hook equ 0x08800358
 PokeNav_TrainerEye_FormatListLine_Hook equ 0x08800364
@@ -22,10 +22,10 @@ PokeNav_TrainerEye_TitleBlit_Hook equ 0x08800388
 PokeNav_TrainerEye_SkipListRow_Hook equ 0x088003d4
 PokeNav_TrainerEye_ListRedraw_Hook equ 0x088003e0
 NickSlot_Hook equ 0x08800030
-NickFullName_Hook equ 0x08800040
-NickSkipTiler_Hook equ 0x08800054
-NickCopyCells_Hook equ 0x08800058
-NickCopyCellsAlt_Hook equ 0x088000c4
+MonName_HealthboxCopy_Hook equ 0x08800040
+MonName_HealthboxCopy_SkipTiler_Hook equ 0x08800054
+MonName_HealthboxCopy_CopyCells_Hook equ 0x08800058
+MonName_HealthboxCopy_CopyCellsAlt_Hook equ 0x088000c4
 NickCopy_Hook equ 0x0880014c
 NickBattleMsg_Hook equ 0x088001ac
 NickBuf7_Hook equ 0x08800208
@@ -33,7 +33,7 @@ StrEndUnlim equ 0x08800264
 EggNameCopy equ 0x08800280
 PartyMenuDoPrint_Hook equ 0x0880029c
 DrawMonDescriptorStatus_Hook equ 0x088002c8
-PartyName_LookupJp equ 0x088025f8
-PartyName_AdjustX equ 0x08802604
+PartyName_LookupJp equ 0x0880262c
+PartyName_AdjustX equ 0x08802638
 BoxPanel_Name_Entry equ 0x08800404
 BoxPanel_Row4_Buf equ 0x08800424

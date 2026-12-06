@@ -35,7 +35,7 @@
 @   StringGetEnd10(dst)
 @ 与本函数体完全一致 ⇒ 战斗消息里的 `<FD 00>`（名字占位）由它填。
 @ 存档昵称是日文（本项目铁律：存档绝不改成中文），所以这里必须换成
-@ 「species → 中文名表 0x089CA354」，与 NickFullName / NickSlot 同一套做法。
+@ 「species → 中文名表 0x089CA354」，与 MonName_HealthboxCopy / NickSlot 同一套做法。
 @
 @ ── 铁律 ─────────────────────────────────────────────────────────────
 @ 所有 ldr r3, =0x08xxxxxx 必须 |1（Thumb 位）。

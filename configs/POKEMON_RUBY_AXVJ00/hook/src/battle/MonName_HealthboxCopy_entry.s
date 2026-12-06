@@ -1,5 +1,5 @@
 @ =============================================================================
-@ NickFullName_entry.s — 战斗血条名字：完整中文名 + 跳过日文字模二次覆盖
+@ MonName_HealthboxCopy_entry.s — 战斗血条名字：完整中文名 + 跳过日文字模二次覆盖
 @
 @ ── 权威源码（tools/pokeruby/src/battle_interface.c:1495 sub_80451A0）────────
 @ 完整流程（这是唯一权威）：
@@ -71,14 +71,14 @@
     .thumb
     .syntax unified
 
-    .global NickFullName_Hook
+    .global MonName_HealthboxCopy_Hook
     .thumb_func
-    .type NickFullName_Hook, %function
+    .type MonName_HealthboxCopy_Hook, %function
 
 @ ── hook A：0x08042440  StringCopy(dst=gDSB+3, src=nickname) ─────────────
 @ 进入：r0 = dst, r1 = src(局部 nickname), r5 = mon
 @ 退出：r0 = EOS 地址（与 StringCopy 契约一致，0x08042444 的 adds r6,r0 依赖它）
-NickFullName_Hook:
+MonName_HealthboxCopy_Hook:
     @ 统一 rename-aware：调用 C MonName_HealthboxCopy(dst, mon)（只读）。
     @ r0=dst, r1=nickname(忽略), r5=mon；返回 EOS(FF 地址) 供 0x08042444 adds r6,r0。
     push {lr}
@@ -94,7 +94,7 @@ _Nick_bx_r3:
     bx   r3
 
     .align 2
-    .size NickFullName_Hook, .-NickFullName_Hook
+    .size MonName_HealthboxCopy_Hook, .-MonName_HealthboxCopy_Hook
 
 
 @ ── hook B：0x08042536  跳过 0x2B 日文字模覆盖段 ───────────────────────
@@ -104,14 +104,14 @@ _Nick_bx_r3:
 @ 为什么能整体跳过：0x08042536..0x080425A6 整段只做「把 elem 0x2B 写进
 @ EWRAM 缓冲」，没有任何后续依赖的副作用（r5/r7 只在本段内用）。
 @ 0x080425A8 起读 r4(名字串)/sl(战斗槽)/sp+12，这些在 0x08042536 前已就绪。
-    .global NickSkipTiler_Hook
+    .global MonName_HealthboxCopy_SkipTiler_Hook
     .thumb_func
-    .type NickSkipTiler_Hook, %function
-NickSkipTiler_Hook:
+    .type MonName_HealthboxCopy_SkipTiler_Hook, %function
+MonName_HealthboxCopy_SkipTiler_Hook:
     ldr  r3, =0x080425A9            @ ★ |1，第二段入口
     bx   r3
     .align 2
-    .size NickSkipTiler_Hook, .-NickSkipTiler_Hook
+    .size MonName_HealthboxCopy_SkipTiler_Hook, .-MonName_HealthboxCopy_SkipTiler_Hook
 
 
 
@@ -133,10 +133,10 @@ NickSkipTiler_Hook:
 @
 @ ⚠ bl 挂在 0x080425CC（原指令 ），返回地址是 0x080425D0（bge），
 @   会跳过 r5 初始化 ⇒ 必须手动重放  +  再跳 bge。
-    .global NickCopyCells_Hook
+    .global MonName_HealthboxCopy_CopyCells_Hook
     .thumb_func
-    .type NickCopyCells_Hook, %function
-NickCopyCells_Hook:
+    .type MonName_HealthboxCopy_CopyCells_Hook, %function
+MonName_HealthboxCopy_CopyCells_Hook:
     push {r4, r5, r6, r7, lr}
 
     ldr  r4, =0x0202362F            @ gDisplayedStringBattle + 3
@@ -228,7 +228,7 @@ _Nc_blank72:
     ldr  r3, =0x080425D1            @ ★ |1
     bx   r3
     .align 2
-    .size NickCopyCells_Hook, .-NickCopyCells_Hook
+    .size MonName_HealthboxCopy_CopyCells_Hook, .-MonName_HealthboxCopy_CopyCells_Hook
 
 
 @ ── hook D：0x0804264A  敌方路径（备用）的 r8 定型 ────────────────────────
@@ -263,10 +263,10 @@ _Nc_blank72:
 @   所以直接复用共享体，再重放 movs r5,#0 / cmp r5,r8 后跳 0x0804264F。
 @   0x0804264A: 00 25 45 45 = movs r5,#0 ; cmp r5,r8
 @   ⇒ 覆盖 4 字节，返回后重放这两条，落点是 0x0804264E(bge)。
-    .global NickCopyCellsAlt_Hook
+    .global MonName_HealthboxCopy_CopyCellsAlt_Hook
     .thumb_func
-    .type NickCopyCellsAlt_Hook, %function
-NickCopyCellsAlt_Hook:
+    .type MonName_HealthboxCopy_CopyCellsAlt_Hook, %function
+MonName_HealthboxCopy_CopyCellsAlt_Hook:
     push {r4, r5, r6, r7, lr}
 
     ldr  r4, =0x0202362F            @ gDisplayedStringBattle + 3
@@ -364,4 +364,4 @@ _Na_dn7:
     bx   r3
 
     .align 2
-    .size NickCopyCellsAlt_Hook, .-NickCopyCellsAlt_Hook
+    .size MonName_HealthboxCopy_CopyCellsAlt_Hook, .-MonName_HealthboxCopy_CopyCellsAlt_Hook

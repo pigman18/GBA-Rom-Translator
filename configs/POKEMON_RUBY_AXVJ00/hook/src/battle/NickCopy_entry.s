@@ -25,7 +25,7 @@
 @   species = GetMonData(mon, 11, tmp)
 @   src = 0x089CA354 + species*24   （中文名表，自带 FF）
 @   逐字节拷到 dst，遇 FF 停
-@ 存档不碰（与 NickFullName / NickSlot 同一原则）。
+@ 存档不碰（与 MonName_HealthboxCopy / NickSlot 同一原则）。
 @
 @ ── 返回值契约 ────────────────────────────────────────────────────────
 @ 原函数 `pop {r1}; bx r1` 直接返回，无返回值约定（调用者不读 r0）。

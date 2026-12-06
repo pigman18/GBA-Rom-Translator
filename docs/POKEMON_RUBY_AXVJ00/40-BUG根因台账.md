@@ -19,9 +19,9 @@
 | BUG-9 | 存档框「118号道路」数字格乱码 | `grid_store_col()` 对 `row>=8` **无条件** `col^16`；确认句第二行（row8 col16..19）折回 col0..3 → tile 3/5/9，覆盖信息框第一行的「118」 | 动态 | `diag_store` 写前快照 + EWRAM 环形日志：`row8 col16` 与 `row0 col1` 的 t0 都是 5；改为「仅当该 tile 已被本列别的行引用才翻」 |
 | BUG-11 | 存档确认句第一行右侧多出残字 | ① 原版 12 字各占 1 列排到 col25，汉化 12px 各占 2 列只排到 col20；col21–25 这 5 格**本该没有表项**，但上一轮 8px 日文布局写下的 `1DA..1DE` 没被清掉。② 那批 tile 已不再为空——「现」字的 12px 拆分占了 `0x1DB/0x1DC`，于是 col22/23 也把它显示出来 | 动态 | 新增 `grid_clear_row_tail()`：`0xFE` 时清「光标右侧连续指向公式区」的表项。三版判据收敛过程见 `30-问题与验证.md` |
 | BUG-10 | 出招画面撕裂 / 底部黑带 | **两侧遭遇的不是同一只宝可梦**（origin enemy=338 / translated enemy=288，等级都是 26），战斗类场景所有同号帧不可比。画面黑带只是这个对照失效的表象 | 动态 | `gBattleMons` 实测 `0x020247E0`（符号表 `0x02024A80` 差 `0x2A0`）；`species`=+0x00、`level`=+0x2A、跨度 0x58。金手指写死 enemy species 后 4/4 帧一致 |
-| BUG-12 | 敌方血条名字栏破碎残字 + 绿块（对话框里名字却正确） | `sub_80451A0` 有主/备两条拷贝路径，敌方 side 恒走备用 `0x0804262C`，hook 只补主路径；备用路径 `r8=StringLength(gDSB)-6`，3 字中文 20B ⇒ 14，越界 96B 写进 0x180 名字区（读到血条绿色渐变=绿块），且 up(+1..+14)/dn(+9..+22) 重叠 ⇒ 下半截丢 | 动态（VRAM 129..141 全为 cell.up） | ✅ 已修（`709ce5e`，`NickCopyCellsAlt_Hook`） |
+| BUG-12 | 敌方血条名字栏破碎残字 + 绿块（对话框里名字却正确） | `sub_80451A0` 有主/备两条拷贝路径，敌方 side 恒走备用 `0x0804262C`，hook 只补主路径；备用路径 `r8=StringLength(gDSB)-6`，3 字中文 20B ⇒ 14，越界 96B 写进 0x180 名字区（读到血条绿色渐变=绿块），且 up(+1..+14)/dn(+9..+22) 重叠 ⇒ 下半截丢 | 动态（VRAM 129..141 全为 cell.up） | ✅ 已修（`709ce5e`，`MonName_HealthboxCopy_CopyCellsAlt_Hook`） |
 | BUG-13 | 队伍列表宝可梦名全是日文（fontNum=4/Small） | hook `PartyMenuDoPrintMonNickname`(0x0806B288) 入口换 r2 → 中文表条目。真正根因是 hook 里 `pop {r3}` 丢弃了返回地址，重放 `push {r4,lr}` 时入栈假 lr → 只执行 1 次就偏离 | 动态（GDB 命中次数 1→12）+ 空操作对照 | ✅ 已修 |
-| BUG-14 | 名字写进存档 → 串回日版乱码 | Gen3 名字字段**定长**（`nickname[10]`/`playerName[8]`），中文 1 字 4B、3 字 12B 塞不下 ⇒ 截断或越界（实测队伍内存 nickname 尾部有 `75 53 57` 校验 magic 残渣） | 动态 + 火红 ROM 对照 | ✅ 已解耦（`8f12a4e`/`54bf8b6`）：字段定长不动，`GetSpeciesName` 字面量槽 `0x0803B140` 用 `write.skip` 继续读日文原表（存档永远原版编码）；中文名只由显示层 hook `NickFullName`/`NickSlot`/`NickBattleMsg` 查中文表 |
+| BUG-14 | 名字写进存档 → 串回日版乱码 | Gen3 名字字段**定长**（`nickname[10]`/`playerName[8]`），中文 1 字 4B、3 字 12B 塞不下 ⇒ 截断或越界（实测队伍内存 nickname 尾部有 `75 53 57` 校验 magic 残渣） | 动态 + 火红 ROM 对照 | ✅ 已解耦（`8f12a4e`/`54bf8b6`）：字段定长不动，`GetSpeciesName` 字面量槽 `0x0803B140` 用 `write.skip` 继续读日文原表（存档永远原版编码）；中文名只由显示层 hook `MonName_HealthboxCopy`/`NickSlot`/`NickBattleMsg` 查中文表 |
 | BUG-17 | 商店金额「元」右侧 4px 黑色竖带 | 金额行内容区只有 7 列（c06..c12），第 8 列是右边框 `tile 205`。`元` 是 12px、要占 2 列 ⇒ 第 2 列把边框格替换成字模；字模 48/64 像素是调色板索引 0（透明），透出下层 BG1 `tile 3F0` 左半 4px 的索引 15（`pal12[15]=000000` 纯黑） | 动态 | 修法见下方「BUG-17 定案」 |
 | BUG-18 | 摘要「宝可梦信息/能力」页 `Lv` 行旁的种族名显示日文 `バシャーモ`（同一屏上昵称「火焰鸡」已中文） | 该显示点是**种族名**：`0x0809D230`（JP summary_screen 真址；符号表指的 0x08098 区是错标）从 `species*6 + 0x081CA354`（日文表）取串，经 `0x80F40E0` 打在 top=14；昵称那行走 GetMonNickname 已 hook 故中文 | 动态（GDB Menu_PrintText 抓调用者 LR=0x080F41xx）+ 静态（反汇编 0x0809D230） | 修：纯值补丁 `patches/summary_name.asm`（见下「BUG-18 定案」） |
 
@@ -1689,7 +1689,7 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 记录/场景 commit：`115bd4c`；关联 §十二 BUG-27 的「滚动残字」旧案仅作背景，
   本次根因是行尾清边界过宽，不是再次按 bag 加 if。
 
-## 三十二、BUG-39 战斗血条性别符号错位（2026-12-06 已复现，待修）
+## 三十二、BUG-39 战斗血条性别符号错位（2026-12-06 部分修复）
 
 ### 现象
 
@@ -1719,9 +1719,32 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 
 ### 已试与状态
 
-- 试过把 `NickCopyCells`/`NickCopyCellsAlt` 的扫描上限 6→7；性别仍在
+- 试过把 `MonName_HealthboxCopy_CopyCells`/`MonName_HealthboxCopy_CopyCellsAlt` 的扫描上限 6→7；性别仍在
   左侧，残留未消，说明不是单纯“少数一格”；已回退，标准产物恢复
   `E0FC9C0A…`。
 - **已复现，待修；根因未最终定案**。下一步围绕血条名字区 6/7 格、
   第二段 EWRAM→VRAM 复制目标与 0x2B 清格路径取证。
 - 场景/专属 sav 按新规则只本地提交，不 push。
+
+### 最终定位与修复（2026-12-06，产物 `CAF38EBC…`）
+
+- CpuSet 实测：origin 我方名字复制为 6 格（源 `0x02000520..0x02000680`，
+  最后一格是性别）；translated 多出一格源 `0x020006A0`，
+  被 Alt2/主路径复制到 tile `0x008/0x010`，正好是名字框左侧，
+  上方横线是同一格上半片残留。
+- 原版名字区最后一格必须留给性别；`MonName_HealthboxCopy` 之前写入了
+  完整的 6 个拉丁字（ODDISH），导致名字 6 格 + 性别 1 格。
+- 修复：`MonName_HealthboxCopy` 按字形截 5 格（F7 汉字按 4B 一个字形），
+  最后一格由游戏追加性别。V1 `ODDISH` 血条显示 `ODDIS` + 右侧性别，
+  与 origin 逐像素对齐。
+- 验证：`bug39_oddish_name/20261206T153659_008676` 073；
+  产物 `CAF38EBC9466146B2E1011268F226638ACFBCA4FCE7A47434E6E7AD0179E8F41`；
+  回归 `save`、`bug37_stone_party`、`bug36_learn_tm24`。
+- 相关 hook 文件/符号统一为 `MonName_HealthboxCopy_*`。
+
+### V2：五字中文名仍复现（待继续）
+
+- `bug39_oddish_name_v2`，专属 sav `501D29E9…`（新主存档 `7944CFDB…`），
+  translated 073 `梦歌仙人掌` Lv5 性别仍在左侧；五字中文实际像素宽度
+  超过 5 个 8px 字形，不能只按字形数截断，需按宽度/格子数继续处理。
+- 状态：**5 拉丁字已修；五字中文待继续**；不把 5 字情况标为已修。

@@ -17,7 +17,7 @@
 ;   冒号因此消失，Lv 出现在原来冒号的位置（x76..83），
 ;   与后面的数字连成「Lv13」，中间不再有冒号。
 ;
-;   配套改动（见 src/battle/NickFullName_entry.s 的 NickCopyCellsAlt_Hook）：
+;   配套改动（见 src/battle/MonName_HealthboxCopy_entry.s 的 MonName_HealthboxCopy_CopyCellsAlt_Hook）：
 ;   敌方名字区固定补满第 7 格并把该格 dn 片填血条底色，
 ;   把底图自带的那个 Lv（tile143）抹掉，避免出现两个 Lv。
 ;

@@ -1685,6 +1685,6 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
   BUG-36 `...140828`、BUG-37 `...140812` 均通过。
 - 产物：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`，
   SHA256 `E0FC9C0AE10827E4C6B1AF9F2D088EE66228F453A087FB5234A149DD24C25952`。
-- 用户已实机验收；修复 commit 见 git log。
+- 用户已实机验收；修复 commit `7dd1cc1`（文档 SHA 补记紧随）。
 - 记录/场景 commit：`115bd4c`；关联 §十二 BUG-27 的「滚动残字」旧案仅作背景，
   本次根因是行尾清边界过宽，不是再次按 bag 加 if。

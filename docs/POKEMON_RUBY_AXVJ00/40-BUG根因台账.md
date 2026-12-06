@@ -1838,3 +1838,47 @@ x16 起，`tx15` 的两个 map 项没人清 → 屏上留旧首字左半。
 - 根因未定案，本文不写推测。
 - **未复现，疑似随 BUG-40 清尾修复，待实机多换几次确认**。
 - 若实机仍有红点：补「麻痹」状态条件，并逐帧看摘要面板 C 行清格/重绘。
+
+## 三十五、BUG-42 摘要「对战技能」页详情闪没（2026-12-06 已修，bot 验证）
+
+### 现象
+
+用户实机 mGBA 帧 2442/5506：蘑蘑菇 Lv18，「对战技能」页选中「吸取」，
+按 A 后左下角「威力 20 / 命中 100」和右侧招式描述只闪一下就被清掉；
+origin 同页可停留查看。
+
+### 复现
+
+- 场景：`bot/scenes/POKEMON_RUBY_AXVJ00/bug42_summary_move_detail.lua`
+- 存档：`bug39_oddish_name_v2.sav`（队伍 DOWN 1 选蘑蘑菇）
+- run：`bug42_summary_move_detail/20261206T190459_544134`
+  translated 帧 112 只剩数字 20/100；origin 同帧有 `いりょく 20 /
+  めいちゅう 100` + 完整描述。
+
+### 根因
+
+摘要页窗口（GDB `[win]` 实测）：
+- `0x081BB5BC` 招式列表/威力命中数字窗：curX=7、curY=17、tilemap=0x0600F000
+- `0x081BB484` 招式名/左侧标签：tilemap=0x06007800
+- `0x081BB43C` 详情/PP：tilemap=0x0600F000
+
+威力窗 curX=7 <10、curY=17 >=15，命中 BUG-19 的「消息框」判据：
+`index==0 && curX<10 && ty>=15` → `grid_clear_msgbox_area(win, ty, 4)`。
+它每次新串清 4 行共享 tilemap，把先打印好的威力/命中标签和右侧描述
+一起擦掉；数字在清之后打印，所以只有数字留下。表现就是「闪一下」。
+
+### 修复
+
+`PrintNextChar_hook.c` 新增 `grid_is_summary_window()`，识别
+`0x081BB5BC / 0x081BB484 / 0x081BB43C`；BUG-19 的 `grid_clear_msgbox_area`
+和 BUG-21 的 `grid_clear_page_start` 都加 `!grid_is_summary_window(win)`。
+字段消息框、背包列表清尾逻辑不变。
+
+### 验证
+
+- `bug42_summary_move_detail/20261206T191613_863965` 帧 112：
+  translated 显示「威力 20 / 命中 100」+「回复给予对手伤害一半的体力。」。
+- 摘要翻页回归 `pokemon_menu/20261206T191741_382001` 95 帧无残字。
+- `save/20261206T191712_383403` 33 帧通过。
+- 产物 `908F82AD…`，`game.bin` `A4E46525…`。
+- 状态：bot 通过，待实机验收；新增场景/修复待本地 commit。

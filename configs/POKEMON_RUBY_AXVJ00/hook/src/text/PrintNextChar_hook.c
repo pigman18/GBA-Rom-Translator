@@ -1584,6 +1584,30 @@ static int grid_is_bag_list(TextPrinter *win)
         && (((uintptr_t)tpl & ~1u) == (uintptr_t)BAG_LIST_TEMPLATE);
 }
 
+/* 摘要页窗口（GDB 20261206T190459 实测）：
+ *   0x081BB5BC = 招式列表/威力命中数字窗（curX=7 curY=17）
+ *   0x081BB484 = 招式名/左侧标签窗
+ *   0x081BB43C = 招式详情/PP 窗
+ * 它们与描述窗共用 tilemap 0x0600F000，且 curX<10、curY>=15，
+ * 会被 BUG-19 的「消息框 4 行清」误命中，导致「对战技能」页
+ * 按 A 后威力/命中标签与右侧描述被清掉（BUG-42）。 */
+#define SUMMARY_MOVES_TEMPLATE  0x081BB5BCu
+#define SUMMARY_INFO_TEMPLATE   0x081BB484u
+#define SUMMARY_DETAIL_TEMPLATE 0x081BB43Cu
+
+static int grid_is_summary_window(TextPrinter *win)
+{
+    const uint8_t *tpl = win_template(win);
+    uintptr_t p;
+
+    if (!tpl)
+        return 0;
+    p = (uintptr_t)tpl & ~1u;
+    return p == (uintptr_t)SUMMARY_MOVES_TEMPLATE
+        || p == (uintptr_t)SUMMARY_INFO_TEMPLATE
+        || p == (uintptr_t)SUMMARY_DETAIL_TEMPLATE;
+}
+
 
 /* 把两列 64B 写回 VRAM/缓冲，并给每列写一次 tilemap 表项。
  * 非缓冲时若 tile 号会越过 0x1F0（UI 图标段）→ 整字不写，只推进游标。
@@ -2773,6 +2797,7 @@ int PrintNextChar_Hook(TextPrinter *win)
      * 按模板排除。 */
     if (index == 0u && !grid_is_buffered(win)
         && !grid_is_bag_list(win)
+        && !grid_is_summary_window(win)
         && win_u8(win, WIN_CURSOR_X) < 10u
         && grid_cursor_ty(win) >= 15u) {
         grid_clear_msgbox_area(win, grid_cursor_ty(win), 4u);
@@ -2782,6 +2807,7 @@ int PrintNextChar_Hook(TextPrinter *win)
      * 在打印本页第一个字之前把上一页留下的 arena 表项清掉。
      * index==0 已由上面的 BUG-19 分支处理，这里只管后续页。 */
     else if (index != 0u && !grid_is_buffered(win)
+             && !grid_is_summary_window(win)
              && win_u8(win, WIN_CURSOR_X) < 10u
              && win_u8(win, WIN_CURSOR_TILE_X) == 0u
              && grid_cursor_ty(win) >= 15u) {

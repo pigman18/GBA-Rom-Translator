@@ -2142,27 +2142,9 @@ def cmd_import(args):
                                                  swap=(scomp == "lz77_swap"))
                             cap = find_lz77_size(bytes(rom), s_off)
                             if len(comp) > cap:
-                                # 超槽位：重定位到 ROM 尾部并改所有指向该 source 的指针
-                                old_addr = int(_normalize_gba_addr(s["address"]))
-                                dst = (len(rom) + 3) & ~3
-                                if dst > len(rom):
-                                    rom.extend(b"\x00" * (dst - len(rom)))
-                                rom[dst:dst + len(comp)] = comp
-                                new_addr = dst + 0x08000000
-                                pat = struct.pack("<I", old_addr)
-                                patched = 0
-                                pos = 0
-                                while True:
-                                    j = rom.find(pat, pos)
-                                    if j < 0:
-                                        break
-                                    if j != dst:      # 不改新数据本身
-                                        rom[j:j + 4] = struct.pack("<I", new_addr)
-                                        patched += 1
-                                    pos = j + 1
-                                print(f"  source {s['address']} 超槽位 {cap}B → "
-                                      f"重定位 0x{new_addr:08X}（改 {patched} 指针）")
-                                continue
+                                print(f"错误: source {s['address']} 压缩后 {len(comp)}B "
+                                      f"超过原槽位 {cap}B，无法原地写回")
+                                sys.exit(1)
                             rom[s_off:s_off + len(comp)] = comp
                         else:
                             if len(new_s) != len(orig):

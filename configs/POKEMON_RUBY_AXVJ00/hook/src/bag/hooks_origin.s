@@ -46,6 +46,24 @@
     .dh 0x46C0, 0x46C0, 0x46C0
     .word (PocketName_SlideHook | 1)
 
+; 口袋总绘 0x080A0BF4 返回后重画名字（切换动画结束的稳定态）。
+; 改 0x0809FDEA 的 bl（原指向 0x080A0BF4）→ 本中继：
+;   push {lr}; bl 0x080A0BF4; mov lr,pc; bx r3(C); pop {pc}; .word C|1
+.org 0x0809FDEA
+    bl 0x082152A0              ; 让 armips 计算 Thumb BL 偏移
+.org 0x082152A0
+    .dh 0xB500                 ; push {lr}
+    bl 0x080A0BF4              ; 原口袋总绘
+    ; C 在 0x08803554，距此 ~6.2MB，超 Thumb BL ±4MB：
+    ; 用 ldr r3,=C / ldr r0,=ret / mov lr,r0 / bx r3（lr 带 bit0=1 保持 Thumb）
+    .dh 0x4B02                 ; ldr r3, [pc, #8]  -> 0x082152B0
+    .dh 0x4802                 ; ldr r0, [pc, #8]  -> 0x082152B4
+    mov lr, r0                 ; lr = ret|1（Thumb 返回地址）
+    .dh 0x4718                 ; bx r3
+    .dh 0xBD00                 ; pop {pc}
+    .word (PocketName_AfterRedraw_C | 1)
+    .word 0x082152AF           ; ret = 0x082152AE | 1
+
 ; =============================================================================
 
 ; =============================================================================

@@ -259,8 +259,15 @@ uint32_t PocketName_DrawSlide_C(uint32_t map, uint32_t count,
     for (col = 0; col < (int)PN_COLS; ++col)
     {
         int idx = base + col;
-        int name = idx >> 3;
-        int ncol = idx & 7;
+        int name, ncol;
+
+        /* 原函数 0x0809FF3C：base+col > 47 时把 base 改成 8-col，
+         * 于是该列固定取表[8]（行 1 的第 0 列）；循环切口袋时
+         * （count 特判成 6）全靠这个回绕，不能当空白。 */
+        if (idx > 47)
+            idx = 8;
+        name = idx >> 3;
+        ncol = idx & 7;
         if (name < 0 || name > 5)
         {
             name = 0;
@@ -271,4 +278,15 @@ uint32_t PocketName_DrawSlide_C(uint32_t map, uint32_t count,
         pn_write_map(m, tile_base + (unsigned)col, (unsigned)col);
     }
     return 1u;
+}
+
+/* 口袋总绘 0x080A0BF4 结束后调用（中继 0x082152A0）：切换动画完成时
+ * 游戏会先 Clear（静态 r1=0）再总绘，总绘只写回原表 tile；这里按当前
+ * 口袋重画一次，保证稳定态是中文完整名。pocket 是 0-based（0x02038258）。 */
+uint32_t PocketName_AfterRedraw_C(void)
+{
+    uint32_t p = (uint32_t)(*(volatile uint8_t *)0x02038258u);
+    if (p > 4u)
+        return 0u;
+    return PocketName_DrawStatic_C(0x020221CCu, p + 1u);
 }

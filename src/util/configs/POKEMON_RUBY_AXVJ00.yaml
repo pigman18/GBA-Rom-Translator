@@ -15,6 +15,20 @@ tiles:
     bank_list: 0,0,1,1,0,0,2,1,0,2,0,1,2,0,1,1,2,0,0,1,1,2,0
     pointers:
     - '0x0839747C'
+  - id: nav_strips
+    label: 导航菜单条带（5 条 OBJ）
+    default: false
+    address: '0x083B9434'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x16
+    count: 20
+    palette: '0x083B93F4'
+    # 条 1-3（ホウエンマップ/コンディション/トレーナーアイ）用 bank0 = 0x083B93F4；
+    # 条 4-5（きあいパンチ/スイッチオフ）用 bank1 = 0x083B9414。20 sprite = 5 条 × 4。
+    bank_list: 0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1
+    pointers:
+    - '0x080ECDDC'
   - id: global_ime_keyboard_filter
     type: ime_keyboard_filter
     value: true
@@ -1140,6 +1154,12 @@ gdb:
   cfg:
     n: 200
   default: false
+- name: PocketNameSlideCall
+  address: '0x0809FDC0'
+  description: '口袋名滑动调用点（hook 前现场）r0=map r1=count r2=half r3=dir'
+  cfg:
+    n: 200
+  default: false
 - name: PocketNameSlide
   address: '0x0809FEF0'
   description: '口袋名滑动绘制 r0=map r1=count r2=half r3=dir'
@@ -1147,13 +1167,13 @@ gdb:
     n: 200
   default: false
 - name: PocketNameSlideC
-  address: '0x0880321C'
+  address: '0x08803460'
   description: '口袋名滑动 C 入口 r0=map r1=count r2=half r3=dir'
   cfg:
     n: 40
   default: false
 - name: PocketNameStaticC
-  address: '0x08803190'
+  address: '0x088033b4'
   description: '口袋名静态 C 入口 r0=map r1=pocket'
   cfg:
     n: 20
@@ -1169,6 +1189,18 @@ gdb:
   description: '口袋名滑动 C 返回 1 成功分支'
   cfg:
     n: 30
+  default: false
+- name: PocketRedraw
+  address: '0x080A0BF4'
+  description: '背包口袋总绘（0x0809FD88 动画结束后调用）'
+  cfg:
+    n: 200
+  default: false
+- name: PocketClear
+  address: '0x080A0034'
+  description: 'ChangePocket 清空名条（静态 r1=0 的调用者）'
+  cfg:
+    n: 200
   default: false
 - name: PocketNameClearCall
   address: '0x08051CD8'

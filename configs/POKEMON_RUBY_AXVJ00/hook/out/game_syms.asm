@@ -1,5 +1,5 @@
 ; Auto-generated from out/game.map - do not edit
-CreateMonName_Hook equ 0x08803894
+CreateMonName_Hook equ 0x088038b8
 MonName_HealthboxCopy equ 0x08802920
 GetMonNickname_Hook equ 0x088028c4
 MonName_ForDisplay equ 0x088027a0
@@ -10,9 +10,9 @@ UnusedPrintMonName_Hook equ 0x08800434
 UnusedPrintDecimalNum_Hook equ 0x08800440
 SummaryScreen_PrintTrainerMemo_Hook equ 0x0880044c
 SummaryScreen_NameLayoutTiles_Hook equ 0x08800458
-SummaryPanel_ExtendBg3 equ 0x08804474
-SummaryTask_After equ 0x08804528
-SummaryPage_After equ 0x08804490
+SummaryPanel_ExtendBg3 equ 0x08804498
+SummaryTask_After equ 0x0880454c
+SummaryPage_After equ 0x088044b4
 DrawOptionMenuChoice_Hook equ 0x08800464
 PokeNav_PrintMenuTip_Hook equ 0x08800470
 PokeNav_TrainerEye_FormatListLine_Hook equ 0x0880047c
@@ -36,6 +36,7 @@ PartyMenuDoPrint_Hook equ 0x08800360
 DrawMonDescriptorStatus_Hook equ 0x0880038c
 PocketName_StaticHook equ 0x088003e0
 PocketName_SlideHook equ 0x08800404
+PocketName_AfterRedraw_C equ 0x08803554
 PartyName_LookupJp equ 0x08802b9c
 PartyName_AdjustX equ 0x08802ba8
 BoxPanel_Name_Entry equ 0x0880051c

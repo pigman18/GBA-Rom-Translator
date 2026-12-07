@@ -291,6 +291,8 @@ static void put_status_label(void)
     }
 }
 
+static void restore_lv_label_if_needed(void);
+
 void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
 {
     unsigned lv, h = 0u, t = 0u, o, col;
@@ -334,9 +336,11 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
     else if (g == 0xFEu)
         put_line_c_glyph(col, 0x11u, 0x0Cu);
 
-    /* 信息页/能力页等：put_status_label() 内部按当前 mon 状态决定画/清。
-     * 对战技能页的清除/还原由 SummaryTask_After 在整页任务跑完后处理。 */
+    /* 信息页以及 page2/page3 列表任务每帧都会重入本钩子：
+     * 状态标签和 Lv 小字都在这里补画（put_status_label 内部按当前 mon
+     * 状态决定画/清）。状态框和状态图标由游戏自己维护，本钩子不碰。 */
     put_status_label();
+    restore_lv_label_if_needed();
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -383,72 +387,16 @@ void SummaryPanel_ExtendBg3(void)
     extend_bg3_block(BG3_MAP_BLOCK1);
 }
 
-/* ─────────────────────────────────────────────────────────────────────
- * BUG-44 详情页（page 2 且 BG1 威力/命中框已出现）：
- *   · 状态小框在 BG3 row18/19。详情页 BG1 框底排 row19 有透明像素，会
- *     透出 BG3 的状态框模板（0x08397614：0804×6/0017×3/080B），形成
- *     白/紫残影，所以详情页把 row19 刷成棕色 0x0001。关掉详情后，
- *     有状态框的怪（row18 首格 = 0x0004）恢复模板，紫色卡片底边才和
- *     进详情前一致；无状态框的怪（row18 = 0x0001）保持棕色。
- *   · BG0 直写的「状态」优先级 0，会压在 BG1 框上，详情页清掉；列表页
- *     每帧重画（幂等）。
- *   · 状态图标是 OAM。不能认 0x02021DA0 那个字节（runtime 读到 0，
- *     对应的 gSprites[0] 是右栏图标）。可靠做法：在 gSprites 里找
- *     template == 0x083975C8 的那一个（扫描实测唯一，struct 0x02020224，
- *     id=8），置 +0x3E bit2 invisible；离开详情清掉。
- * ───────────────────────────────────────────────────────────────────── */
-#define STATUS_BOX_COLS      10u
-#define GSPRITES_BASE        0x02020004u
-#define SPRITE_STRIDE        0x44u
-#define SPRITE_COUNT         65u
-#define STATUS_ICON_TEMPLATE 0x083975C8u
+/* 状态框（BG3 row18/19）与状态图标（OAM）由游戏自己维护：
+ * 进详情时游戏会把 row19 刷棕并隐藏图标，返回列表时自行恢复。
+ * 2026-12-07 最小实验（产物 9d9f8f90）实测 page2/page3 都正确；
+ * 我们不再写 BG3/OAM，避免把游戏恢复好的状态框再次破坏。 */
 
-static void hide_bg3_status_row19(void)
-{
-    unsigned c;
-
-    for (c = 0u; c < STATUS_BOX_COLS; ++c)
-        BG3_MAP_BLOCK0[19u * 32u + c] = 0x0001u;
-}
-
-/* 关掉详情回到列表页：有状态小框的怪要把 row19 恢复成模板第二排
- * （0x08397614：0804×6 / 0017×3 / 080B），否则紫色卡片底边变棕。
- * 没状态小框的怪（row18 不是模板首格 0x0004）保持棕色，避免凭空
- * 多出半个白胶囊。 */
-static void restore_bg3_status_row19(void)
-{
-    const uint16_t *src = (const uint16_t *)(uintptr_t)0x08397614u;
-    int has_box = BG3_MAP_BLOCK0[18u * 32u] == 0x0004u;
-    unsigned c;
-
-    for (c = 0u; c < STATUS_BOX_COLS; ++c)
-        BG3_MAP_BLOCK0[19u * 32u + c] = has_box ? src[c] : 0x0001u;
-}
-
-static void set_status_icon_visible(int visible)
-{
-    unsigned i;
-
-    for (i = 0u; i < SPRITE_COUNT; ++i) {
-        uintptr_t base = GSPRITES_BASE + (uint32_t)i * SPRITE_STRIDE;
-        volatile uint16_t *flags;
-
-        if (*(volatile uint32_t *)(base + 0x14u) != STATUS_ICON_TEMPLATE)
-            continue;
-        flags = (volatile uint16_t *)(base + 0x3Eu);
-        if (visible)
-            *flags = (uint16_t)(*flags & (uint16_t)~4u);
-        else
-            *flags = (uint16_t)(*flags | 4u);
-        return;
-    }
-}
-
-/* 详情页关掉后，游戏只擦不重画 C 行 col3 的「Lv」小字（GDB 写监视
- * 0x0600F046：Erase 0x0806F1A0 从 0x0809D5E2 写入 F000，之后没有回画）。
+/* C 行 col3 的「Lv」小字：page2/page3 列表任务每帧重入名字钩子，
+ * 但原版只在卡片绘制时画一次 Lv；进详情后游戏擦掉 c3 不再回画。
  * 0x0809C348(glyph,left,top) 是游戏自己的直接 tilemap 写法
  * （0x0809C310 写 0x0600F000 + top*64 + left*2，tile = F000|0x200|glyph*2），
- * 卡片重画时就是 0x0809C478 用 (3,3,0x10) 调它。这里原样补回。
+ * 卡片重画时就是 0x0809C478 用 (3,3,0x10) 调它。这里每帧原样补回。
  * 只在 C 行确有数字（col4 仍指向 D 调色板的 0x212..0x229 字模）时补，
  * 蛋页 C 行被清空 → 不会凭空多出 Lv。 */
 static void restore_lv_label_if_needed(void)
@@ -482,78 +430,39 @@ static void restore_moves_box_col0(uint8_t page)
         map[row * 32u + 0u] = blank;
 }
 
-/* 页面绘制完成后补框/清标签（仅对战技能页 page 2；华丽大赛页 page 3
- * 仍在排查，暂不在这里处理）。
+/* 页面绘制完成后补招式框（仅对战技能页 page 2）。
+ * 状态标签/Lv 由名字钩子每帧补画；状态框/图标交给游戏自己。
  * 由 S07 在任务派发器 0x08077C3E 返回后调用：摘要任务自己的槽位会移动
  * （列表页 0x03004AA0 / 详情页 0x03004A78），所以只认 record+0 的函数指针。 */
-void SummaryPage_After(uint32_t fn)
+void SummaryPage_After(void)
 {
     uint8_t page = *(volatile uint8_t *)(uintptr_t)0x0201800Bu;
 
     if (page == 3u) {
-        /* 华丽大赛页：列表任务 0x0809DCC0 返回列表时要恢复状态框/标签/
-         * 图标（0x0809DE6C 的 S07 时序问题不在这里处理）；详情任务
-         * 0x0809DAC0 保持隐藏。S07 时 moves_detail_open(3u) 不可靠，
-         * 所以用任务函数区分，而不是 BG2 map。 */
-        if (fn == 0x0809DCC0u) {
-            if (summary_current_has_status()) {
-                restore_bg3_status_row19();
-                put_status_label();
-                set_status_icon_visible(1);
-            } else {
-                clear_status_label();
-                hide_bg3_status_row19();
-                set_status_icon_visible(0);
-            }
-        } else {
-            clear_status_label();
-            hide_bg3_status_row19();
-            set_status_icon_visible(0);
-        }
+        /* 华丽大赛详情页：游戏只擦掉「状态」上半行，row19 会残留
+         * 我们的字模；这里只清自己的 0x22A..0x22F，不碰 BG3/OAM。 */
+        clear_status_label();
     } else if (page == 2u) {
         /* 对战技能页（BG1 0x5800 / 0x302E）。 */
         if (moves_detail_open(2u)) {
             extend_moves_box(2u);
             clear_status_label();
-            hide_bg3_status_row19();
-            set_status_icon_visible(0);
         } else {
             restore_moves_box_col0(2u);
-            if (summary_current_has_status()) {
-                restore_bg3_status_row19();
-                put_status_label();
-                set_status_icon_visible(1);
-            } else {
-                clear_status_label();
-                hide_bg3_status_row19();
-                set_status_icon_visible(0);
-            }
-        }
-    } else {
-        if (summary_current_has_status()) {
-            restore_bg3_status_row19();
-            set_status_icon_visible(1);
-        } else {
-            clear_status_label();
-            hide_bg3_status_row19();
-            set_status_icon_visible(0);
         }
     }
-    restore_lv_label_if_needed();
 }
 
 void SummaryTask_After(uint32_t record)
 {
     uint32_t fn;
 
-    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战/华丽大赛详情页；
-     * 0x0809DCC0 = 华丽大赛列表页任务（只做 SummaryPage_After 的
-     * 状态清理，不做面板扩展）。任务槽不是固定的：列表页在
-     * 0x03004AA0、详情页在 0x03004A78；只认函数指针，不认槽位。 */
+    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战/华丽大赛详情页。
+     * 任务槽不是固定的：列表页在 0x03004AA0、详情页在 0x03004A78；
+     * 只认函数指针，不认槽位。 */
     fn = *(volatile uint32_t *)record & ~1u;
-    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u && fn != 0x0809DCC0u)
+    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u)
         return;
-    if (fn != 0x0809DCC0u)
-        SummaryPanel_ExtendBg3();
-    SummaryPage_After(fn);
+    SummaryPanel_ExtendBg3();
+    SummaryPage_After();
 }

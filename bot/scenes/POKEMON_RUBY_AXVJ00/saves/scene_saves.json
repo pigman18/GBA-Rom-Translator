@@ -10,8 +10,12 @@
   "substitute_notes": {
     "summary_type_icons.sav": "2026-12-07 复制自 contest_status_roundtrip.sav（火焰鸡麻痹，4 个招式）；用于摘要招式列表类型图标对照。",
     "_probe_bug44_user.sav": "2026-12-07 替补：复制 work/_b30_u0_p1.sav（Route118 68:7，队长 No.328 大颚蚁）。可用于华丽大赛/摘要页面的图层取证；梦歌仙人掌五字名/麻痹状态场景仍需原始 7944CFDB 存档。",
-    "bug39_oddish_name_v2.sav": "同上替补（不是原始 7944CFDB 存档）；bug40/41/42/43 与 BUG-44 场景共用。",
-    "bug39_oddish_name.sav": "同上替补；V1 ODDISH 名字场景前提不成立，仅保证能进场景。"
+    "bug39_oddish_name_v2.sav": "2026-12-07 用户补档：新主存档 SHA 7944cfdb…（Route110 3:23，BUG-39 V2 及 bug40..44 共用）。",
+    "bug39_oddish_name.sav": "2026-12-07 用户补档：旧主存档 SHA 8c65fad4…（BUG-39 V1）。",
+    "bug36_learn_move.sav": "2026-12-07 用户补档：复制 work/_bug34_user_test.sav（SHA 6f69df8d…，用户主存档 Route110 4:41）；tm24/tm34 同源。",
+    "_bug36_user_test.sav": "2026-12-07 用户补档：原始 BUG-36 旧主存档（SHA 98a27142…），作备份保留。",
+    "bug37_stone_party.sav": "2026-12-07 用户补档：SHA d6ddd96c…（MauvilleCity 22:6），含雷之石。",
+    "bug38_bag_scroll.sav": "2026-12-07 用户补档：SHA d6ddd96c…（与 bug37 同源）。"
   },
   "scenes": {
     "selfcheck": "selfcheck.sav",

@@ -27,6 +27,7 @@ tiles:
     # 条 1-3（ホウエンマップ/コンディション/トレーナーアイ）用 bank0 = 0x083B93F4；
     # 条 4-5（きあいパンチ/スイッチオフ）用 bank1 = 0x083B9414。20 sprite = 5 条 × 4。
     bank_list: 0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1
+    per_sprite_bank: true
     pointers:
     - '0x080ECDDC'
   - id: global_ime_keyboard_filter

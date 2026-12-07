@@ -913,6 +913,9 @@ def apply_tiles_preset_to_args(args, preset: dict) -> None:
         args.raw_size = str(preset["raw_size"])
     else:
         args.raw_size = None
+    # opt-in：标准 sprite 导入按每 sprite 的 palette bank 取 16 色切片编码。
+    # 仅显式开启的 preset 生效，避免改变 type_icons 等既有结果。
+    args.per_sprite_bank = bool(preset.get("per_sprite_bank"))
     if preset.get("name"):
         args.name = preset["name"]
     else:
@@ -1697,6 +1700,9 @@ def _cmd_export_one(args):
             "colors_per_bank": 16,
         } if args.palette else None,
         "palette_bank_per_sprite": bank_list if not compose_info else None,
+        "use_per_sprite_bank": bool(
+            getattr(args, "per_sprite_bank", False) and bank_list and any(bank_list)
+            and not compose_info),
         "pointer_sources": pointer_sources,
         "sprites": spice_files,
     }
@@ -2211,16 +2217,23 @@ def cmd_import(args):
                         sprite_data = encode_tiles_8bpp_from_raw(
                             [img], tile_w, tile_h, palette_flat or [])
                     elif bpp == 4:
-                        if args.snap_palette and palette_flat:
+                        use_bank = bool(meta.get("use_per_sprite_bank"))
+                        sbanks = meta.get("palette_bank_per_sprite") or []
+                        bank = sbanks[i] if (use_bank and i < len(sbanks)) else 0
+                        if use_bank and len(palette_flat) >= (bank + 1) * 16:
+                            pal_slice = palette_flat[bank * 16:(bank + 1) * 16]
+                        else:
+                            pal_slice = palette_flat or []
+                        if args.snap_palette and pal_slice:
                             img, snap_stats = normalize_images_to_palette(
-                                [img], palette_flat, args.palette_threshold)
+                                [img], pal_slice, args.palette_threshold)
                             img = img[0]
                             if snap_stats["changed"]:
                                 print(f"  {png_file.name}: 颜色吸附 {snap_stats['changed']} px:")
                                 for (fr, to), c in snap_stats["remaps"]:
                                     print(f"      {fr} -> {to}  x{c}")
                         sprite_data = encode_tiles_4bpp_from_raw(
-                            [img], tile_w, tile_h, palette_flat or [])
+                            [img], tile_w, tile_h, pal_slice)
                     else:
                         sprite_data = encode_tiles_4bpp([img], tile_w, tile_h)
                     all_raw.extend(sprite_data)

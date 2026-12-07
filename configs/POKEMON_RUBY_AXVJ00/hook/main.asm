@@ -13,7 +13,7 @@
 ;              装入；构建期零页表、零 PHYS 池，见 docs/DESIGN_TEXT_12PX_GRID.md
 ;   [纯值]   patches/*.asm           就地指令/数据改写，无 C 依赖
 ;   [装载]   game.bin @0x08800000 + fonts + slot 表
-; 补丁 ID 索引与逐条说明：docs/PATCHES_INVENTORY.md
+; 补丁 ID 索引与逐条说明：docs/POKEMON_RUBY_AXVJ00/70-改动影响范围与补丁层级.md
 ; =============================================================================
 .gba
 .thumb
@@ -43,6 +43,7 @@
 .include "./patches/pokedex.asm"
 .include "./patches/summary_name.asm"
 .include "./patches/summary_name_pos.asm"
+.include "./patches/summary_contest_box.asm"
 .include "./patches/start_menu.asm"
 .include "./patches/save_menu.asm"
 .include "./patches/lv_healthbox.asm"

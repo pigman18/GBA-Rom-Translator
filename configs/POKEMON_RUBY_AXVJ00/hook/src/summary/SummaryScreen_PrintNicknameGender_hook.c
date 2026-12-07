@@ -278,8 +278,7 @@ static void put_status_label(void)
     uint16_t maptile;
     unsigned c;
 
-    if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 3u
-        || !summary_current_has_status()) {
+    if (!summary_current_has_status()) {
         clear_status_label();
         return;
     }
@@ -487,16 +486,30 @@ static void restore_moves_box_col0(uint8_t page)
  * 仍在排查，暂不在这里处理）。
  * 由 S07 在任务派发器 0x08077C3E 返回后调用：摘要任务自己的槽位会移动
  * （列表页 0x03004AA0 / 详情页 0x03004A78），所以只认 record+0 的函数指针。 */
-void SummaryPage_After(void)
+void SummaryPage_After(uint32_t fn)
 {
     uint8_t page = *(volatile uint8_t *)(uintptr_t)0x0201800Bu;
 
     if (page == 3u) {
-        /* 华丽大赛页：游戏自己的 erase 只到 row18，我们的「状态」标签
-         * row19 和 BG3 状态框会残留在框底；这里统一清掉/隐藏。 */
-        clear_status_label();
-        hide_bg3_status_row19();
-        set_status_icon_visible(0);
+        /* 华丽大赛页：列表任务 0x0809DCC0 返回列表时要恢复状态框/标签/
+         * 图标（0x0809DE6C 的 S07 时序问题不在这里处理）；详情任务
+         * 0x0809DAC0 保持隐藏。S07 时 moves_detail_open(3u) 不可靠，
+         * 所以用任务函数区分，而不是 BG2 map。 */
+        if (fn == 0x0809DCC0u) {
+            if (summary_current_has_status()) {
+                restore_bg3_status_row19();
+                put_status_label();
+                set_status_icon_visible(1);
+            } else {
+                clear_status_label();
+                hide_bg3_status_row19();
+                set_status_icon_visible(0);
+            }
+        } else {
+            clear_status_label();
+            hide_bg3_status_row19();
+            set_status_icon_visible(0);
+        }
     } else if (page == 2u) {
         /* 对战技能页（BG1 0x5800 / 0x302E）。 */
         if (moves_detail_open(2u)) {
@@ -542,5 +555,5 @@ void SummaryTask_After(uint32_t record)
         return;
     if (fn != 0x0809DCC0u)
         SummaryPanel_ExtendBg3();
-    SummaryPage_After();
+    SummaryPage_After(fn);
 }

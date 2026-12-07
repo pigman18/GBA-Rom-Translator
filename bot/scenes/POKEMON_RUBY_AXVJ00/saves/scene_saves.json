@@ -286,7 +286,8 @@
     "_probe_bug44_switch": "_probe_bug44_user.sav",
     "_probe_bug44_layers": "_probe_bug44_user.sav",
     "_probe_bug44_map": "_probe_bug44_user.sav",
-    "_probe_bug44_summary": "_probe_bug44_user.sav"
+    "_probe_bug44_summary": "_probe_bug44_user.sav",
+    "contest_status_roundtrip": "contest_status_roundtrip.sav"
   },
   "mauville_city_boy": "mauville_city_boy.sav",
   "mauville_maniac": "mauville_maniac.sav"

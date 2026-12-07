@@ -16,7 +16,8 @@
     "_bug36_user_test.sav": "2026-12-07 用户补档：原始 BUG-36 旧主存档（SHA 98a27142…），作备份保留。",
     "bug37_stone_party.sav": "2026-12-07 用户补档：SHA d6ddd96c…（MauvilleCity 22:6），含雷之石。",
     "bug38_bag_scroll.sav": "2026-12-07 用户补档：SHA d6ddd96c…（与 bug37 同源）。",
-    "nav_strips": "2026-12-08 新增场景：野外 Route118 68:7 直接开 START 菜单进ポケナビ，复用 Route118_68-7.sav；用于 0x083B9434 五条 OBJ 条带对照。"
+    "nav_strips": "2026-12-08 新增场景：野外 Route118 68:7 直接开 START 菜单进ポケナビ，复用 Route118_68-7.sav；用于 0x083B9434 五条 OBJ 条带对照。",
+    "nav_full": "2026-12-08 用户指定 RoCs-PC 收集包 Ruby 完美存档（tools/RoCs-PC/05 - Gen III - RSE Collection/Save Data/Pokemon Ruby.sav，SHA 962b6cef…）复制为 nav_full.sav；用于领航员全部操作场景。"
   },
   "scenes": {
     "selfcheck": "selfcheck.sav",
@@ -36,6 +37,7 @@
     "trainer_card": "trainer_card.sav",
     "navigator": "navigator.sav",
     "nav_strips": "Route118_68-7.sav",
+    "nav_full": "nav_full.sav",
     "battle": "battle.sav",
     "dialogue": "dialogue.sav",
     "shop": "shop.sav",

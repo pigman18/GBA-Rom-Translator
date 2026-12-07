@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "gameId": "POKEMON_FIRE_BPRJ00",
+ "note": "火红叶版（BPRJ00）参考存档；此前未登记来源。",
+ "substitute_notes": {
+  "firered_zh.sav": "文件时间 2026-10-21 01:59（实测 mtime）；来源未记录，使用前先核实内容。"
+ },
+ "scenes": {}
+}

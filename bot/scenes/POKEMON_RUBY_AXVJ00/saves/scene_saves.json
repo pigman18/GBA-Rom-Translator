@@ -7,6 +7,11 @@
     "MauvilleCity_Mart_3-3.sav": "室内商店：对话/多窗口场景必须用它 —— 野外草丛按 A 会触发野生遭遇，RNG 让两侧分岔，对照失效",
     "OldaleTown_PokemonCenter_1F_5-5.sav": "⚠ 实测这份存档载入后角色仍在 Route118 地形上（warp 未生效），暂不可用于室内场景"
   },
+  "substitute_notes": {
+    "_probe_bug44_user.sav": "2026-12-07 替补：复制 work/_b30_u0_p1.sav（Route118 68:7，队长 No.328 大颚蚁）。可用于华丽大赛/摘要页面的图层取证；梦歌仙人掌五字名/麻痹状态场景仍需原始 7944CFDB 存档。",
+    "bug39_oddish_name_v2.sav": "同上替补（不是原始 7944CFDB 存档）；bug40/41/42/43 与 BUG-44 场景共用。",
+    "bug39_oddish_name.sav": "同上替补；V1 ODDISH 名字场景前提不成立，仅保证能进场景。"
+  },
   "scenes": {
     "selfcheck": "selfcheck.sav",
     "start_menu": "start_menu.sav",
@@ -274,7 +279,14 @@
     "bug41_switch_cycle": "bug39_oddish_name_v2.sav",
     "bug41_party_after_switch": "bug39_oddish_name_v2.sav",
     "bug42_summary_move_detail": "bug39_oddish_name_v2.sav",
-    "_probe_bug43_accuracy": "bug39_oddish_name_v2.sav"
+    "_probe_bug43_accuracy": "bug39_oddish_name_v2.sav",
+    "_probe_bug44_roundtrip": "_probe_bug44_user.sav",
+    "_probe_bug44_roundtrip_healthy": "bug39_oddish_name_v2.sav",
+    "_probe_bug44_contest": "_probe_bug44_user.sav",
+    "_probe_bug44_switch": "_probe_bug44_user.sav",
+    "_probe_bug44_layers": "_probe_bug44_user.sav",
+    "_probe_bug44_map": "_probe_bug44_user.sav",
+    "_probe_bug44_summary": "_probe_bug44_user.sav"
   },
   "mauville_city_boy": "mauville_city_boy.sav",
   "mauville_maniac": "mauville_maniac.sav"

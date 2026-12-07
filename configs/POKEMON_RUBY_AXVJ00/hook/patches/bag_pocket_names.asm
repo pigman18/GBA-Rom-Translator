@@ -25,7 +25,9 @@ PocketNameLabelTable:
 
 .org PocketName_Params
     ; pitch, ink_top, ink_h, tile_base
-    .byte 12, 3, 12, 0x80
+    ; NORMAL 字库实测墨迹 y2..13（12 行），ink_top 必须 2；
+    ; 取 3 会丢掉最上一行，视觉上字顶被裁。
+    .byte 12, 2, 12, 0x80
     .byte 0, 0, 0, 0
 
 PocketNameText_Dougu:              ; 道具

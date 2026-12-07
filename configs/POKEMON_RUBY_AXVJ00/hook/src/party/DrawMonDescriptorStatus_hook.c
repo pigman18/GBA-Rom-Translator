@@ -27,12 +27,14 @@
  *     BG0 map 引用 0 次、30 个 tile 内容全 0；
  *     避开 Lv/性别 0x14C..0x151、状态图标 0x18C..0x19B、
  *     底部提示 0x159..0x160、文本 arena 0xD7..0x14B。
- * - 每标签 4 字 × 10px = 40px，占 5 列 × 2 行 = 10 tile；
+ * - 每标签 4 字 × 10px = 40px，占 5 列 × 2 行；每列上排 tile 与
+ *   下排 tile（= 上排 +0x10）成对写，块基 0x1A0 / 0x1AA / 0x1B4。
  *   居中于 7 列块：相对列 1..5（像素 x=8..47）。
  *   4 个标签：0x8C/0x9A/0xA8 + BUG-37 的 0x00（不能使用）。
- *   offset 0 复用 tile 块 0（0x1A0..0x1A9）：雷之石队伍列表只出现
+ *   offset 0 复用 tile 块 0（上排 0x1A0../下排 0x1B0..）：雷之石队伍列表只出现
  *   offset 0，学习列表只出现 0x8C/0x9A/0xA8，两者不同屏，可安全复用。
- * - Small 字库墨迹 x0..9 / y6..15；15→调色板 1（白）、14→2（灰）。
+ * - Small 字库墨迹 x0..9 / y6..15；只画 15→调色板 1（白），
+ *   14（阴影）丢弃：原版状态字是单色白，画灰会糊成重影（2026-12-08 实测）。
  */
 #include <stdint.h>
 #include "game.h"
@@ -47,14 +49,7 @@
 #define BUG36_BG_CHAR_BASE  0x06004000u   /* BG0CNT charBase==1 */
 #define BUG36_TILE_BASE     0x1A0u
 #define BUG36_TILE_STRIDE   10u           /* 5 列 × 2 行 */
-#define BUG36_LABEL_COLS    5u
 #define BUG36_LABEL_CHARS   4u
-#define BUG36_PITCH_PX      10u
-#define BUG36_LABEL_X0      8u            /* 7 列块内居中：1 列空白 + 5 列标签 */
-#define BUG36_BLOCK_COLS    7u
-#define BUG36_INK_W         10u           /* 含 x9 阴影 */
-#define BUG36_INK_TOP       6u
-#define BUG36_INK_H         10u
 
 static uint8_t dmd_glyph_px(const uint8_t *g, unsigned x, unsigned y)
 {
@@ -73,36 +68,20 @@ static void dmd_pair_set(uint8_t *buf, unsigned x, unsigned y, uint8_t v)
         *p = (uint8_t)((*p & 0xF0u) | (uint8_t)(v & 0x0Fu));
 }
 
-static uint8_t dmd_status_color(uint8_t v)
-{
-    /* 原状态字色实测：bank0 nibble 1=白 0x7FFF / 2=灰 0x35AD；
-     * Small 官方 bin 每像素 15=主墨 / 14=阴影。 */
-    if (v == 15u)
-        return 1u;
-    if (v == 14u)
-        return 2u;
-    return 0u;
-}
-
-static int dmd_prepare_glyphs(const uint8_t *tokens,
-                                const uint8_t *glyphs[BUG36_LABEL_CHARS])
+static int dmd_tokens_ok(const uint8_t *tokens)
 {
     uint32_t i;
 
     for (i = 0u; i < BUG36_LABEL_CHARS; ++i)
     {
         const uint8_t *t = tokens + i * 4u;
-        uint32_t hi, lo, gidx;
+        uint32_t gidx;
 
         if (t[0] != 0xF7u || t[1] != 0x00u)
             return 0;
-        hi = t[2];
-        lo = t[3];
-        gidx = (uint32_t)GRID_LEAD_ADJUST(hi) * 256u + lo;
+        gidx = (uint32_t)GRID_LEAD_ADJUST(t[2]) * 256u + t[3];
         if (gidx >= GRID_GLYPH_SLOTS)
             return 0;
-        glyphs[i] = (const uint8_t *)(uintptr_t)
-            (ADDR_FONT_CHS_SMALL + gidx * GRID_GLYPH_BYTES);
     }
     return 1;
 }
@@ -184,60 +163,6 @@ static void dmd_draw_normal(volatile uint16_t *map, uint32_t tile_base,
     map[0x26u] = 0u;
 }
 
-static void dmd_draw_label(volatile uint16_t *map, uint32_t tile_base,
-                             const uint8_t *glyphs[BUG36_LABEL_CHARS])
-{
-    uint32_t j, y, x, c;
-
-    for (j = 0u; j < BUG36_LABEL_COLS; ++j)
-    {
-        uint32_t top = tile_base + j * 2u;
-        uint32_t colbuf[16];
-        uint8_t *bytes = (uint8_t *)(void *)colbuf;
-
-        for (x = 0u; x < 16u; ++x)
-            colbuf[x] = 0u;
-
-        for (y = BUG36_INK_TOP; y < BUG36_INK_TOP + BUG36_INK_H; ++y)
-        {
-            for (x = 0u; x < 8u; ++x)
-            {
-                uint32_t px = BUG36_LABEL_X0 + j * 8u + x;
-
-                for (c = 0u; c < BUG36_LABEL_CHARS; ++c)
-                {
-                    uint32_t start = BUG36_LABEL_X0 + c * BUG36_PITCH_PX;
-
-                    if (px >= start && px < start + BUG36_INK_W)
-                    {
-                        uint8_t v = dmd_status_color(
-                            dmd_glyph_px(glyphs[c], px - start, y));
-
-                        if (v != 0u)
-                            dmd_pair_set(bytes, x, y, v);
-                        break;
-                    }
-                }
-            }
-        }
-
-        {
-            volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)
-                (BUG36_BG_CHAR_BASE + top * 32u);
-            for (x = 0u; x < 16u; ++x)
-                dst[x] = colbuf[x];
-        }
-
-        map[j + 1u] = (uint16_t)top;
-        map[j + 1u + 0x20u] = (uint16_t)(top + 1u);
-    }
-
-    map[0] = 0u;
-    map[6] = 0u;
-    map[0x20] = 0u;
-    map[0x26] = 0u;
-}
-
 uint32_t DrawMonDescriptorStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
                              uint32_t isDouble)
 {
@@ -246,7 +171,6 @@ uint32_t DrawMonDescriptorStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
     uint32_t map_addr;
     uint16_t bg0cnt;
     const uint8_t *tokens;
-    const uint8_t *glyphs[BUG36_LABEL_CHARS];
 
     if (descriptorOffset == 0x8Cu)
     {
@@ -285,7 +209,7 @@ uint32_t DrawMonDescriptorStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
     tokens = BUG36_LABEL_PTRS[label_idx];
     if ((uintptr_t)tokens < 0x08000000u || (uintptr_t)tokens >= 0x08800000u)
         return 0u;
-    if (!dmd_prepare_glyphs(tokens, glyphs))
+    if (!dmd_tokens_ok(tokens))
         return 0u;
 
     dmd_draw_normal((volatile uint16_t *)(uintptr_t)map_addr,

@@ -21,7 +21,8 @@
  *
  * ═══ 字库格式（text_grid.h）═══
  *   NORMAL 0x09000000，7168 槽 × 128B，顺序 TL/BL/TR/BR，
- *   4bpp 低半字节=左像素；墨迹 12×12 在 16×16 槽的 x=0..11 / y=3..14。
+ *   4bpp 低半字节=左像素；墨迹 12×12 在 16×16 槽的 x=0..11 / y=2..13
+ *   （ROM 逐像素实测；早期文档写 y3..14 是错的，ink_top 取 3 会丢最上一行）。
  *   F7 00 hi lo → 槽号 = GRID_LEAD_ADJUST(hi)*256 + lo。
  *
  * ═══ 颜色（背包 BG2 运行时调色板 bank0，实测）═══
@@ -46,9 +47,6 @@
 #define PN_MAP_TOP_OFF      0x288u        /* 字节偏移；map x=4..11 / y=10 */
 #define PN_MAP_BOT_OFF      0x2C8u        /* map x=4..11 / y=11 */
 #define PN_MAX_CHARS        6u
-/* 游戏自己的 sCurrentBagPocket（0-based）；Bag_RedrawPocket_entry.s 同源。
- * 不再用自定义 EWRAM 保存位：继续游戏读档会写 EWRAM 末尾，曾导致黑屏。 */
-#define PN_BAG_POCKET       (*(volatile uint8_t *)0x02038258u)
 
 #define PN_C_BORDER         6u
 #define PN_C_BG             10u
@@ -273,15 +271,4 @@ uint32_t PocketName_DrawSlide_C(uint32_t map, uint32_t count,
         pn_write_map(m, tile_base + (unsigned)col, (unsigned)col);
     }
     return 1u;
-}
-
-/* 背包初始化会 DMA 清空 0x06004000+0x14000（GDB watch 实证），把前面
- * 静态 hook 写的 tile 覆盖。当前未接线（0x08051CDC 重绘中继会黑屏/停摆，
- * 已移除）；保留此函数供后续排查，不参与构建行为。 */
-uint32_t PocketName_Redraw_C(void)
-{
-    uint32_t p = (uint32_t)PN_BAG_POCKET;
-    if (p > 4u)
-        return 0;
-    return PocketName_DrawStatic_C(0x020221CCu, p + 1u);
 }

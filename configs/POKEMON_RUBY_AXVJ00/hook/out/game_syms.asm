@@ -10,9 +10,9 @@ UnusedPrintMonName_Hook equ 0x088003e0
 UnusedPrintDecimalNum_Hook equ 0x088003ec
 SummaryScreen_PrintTrainerMemo_Hook equ 0x088003f8
 SummaryScreen_NameLayoutTiles_Hook equ 0x08800404
-SummaryPanel_ExtendBg3 equ 0x08803d5c
-SummaryTask_After equ 0x08803e10
-SummaryPage_After equ 0x08803d78
+SummaryPanel_ExtendBg3 equ 0x08803da4
+SummaryTask_After equ 0x08803e58
+SummaryPage_After equ 0x08803dc0
 DrawOptionMenuChoice_Hook equ 0x08800410
 PokeNav_PrintMenuTip_Hook equ 0x0880041c
 PokeNav_TrainerEye_FormatListLine_Hook equ 0x08800428

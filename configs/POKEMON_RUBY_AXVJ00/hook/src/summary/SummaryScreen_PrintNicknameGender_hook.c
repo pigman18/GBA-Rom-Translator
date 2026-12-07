@@ -349,11 +349,11 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
  *   BG3CNT map base = 28 → 0x0600E000，512x256 屏幕 ⇒ 两个 32 列屏块：
  *     块 0 @ 0x0600E000（map x0..255）
  *     块 1 @ 0x0600E800（map x256..511）
- *   左栏占 tx0..9，原布局：
- *     ty12..14 内区  001F | 0014×8 | 001C
- *     ty15     底边  080F | 081A×8 | 080C   ← 面板在此结束（y128）
- *     ty16..   棕色  0001…
- *   改成 ty15..17 内区、ty18 底边 ⇒ 面板延长到 y151，容纳 C 行和球。
+ *   左栏占 tx0..9，CN 三行布局：
+ *     ty12..16 内区  001F | 0014×8 | 001C
+ *     ty17     底边  080F | 081A×8 | 080C   ← 卡片底边（带圆角）
+ *     ty18..19 状态小框（游戏自己画）
+ *   底边 ty17 同时就是卡片和状态小框之间的视觉间距。
  *
  * ★ 2026-12-05 蛋页实测：屏上显示的是**块 1**。两块原本都是原版短布局；
  *   旧实现只写块 0，所以普通怪页（显示块 0）正常延长，蛋页（显示块 1）
@@ -368,17 +368,22 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
 
 static void extend_bg3_block(volatile uint16_t *map)
 {
-    int tx;
+    int tx, ty;
 
-    for (int ty = 15; ty <= 17; ty++) {
+    for (ty = 15; ty <= 16; ty++) {
         map[ty * 32 + 0] = 0x001Fu;
         for (tx = 1; tx <= 8; tx++)
             map[ty * 32 + tx] = 0x0014u;
         map[ty * 32 + 9] = 0x001Cu;
     }
 
-    /* BUG-44：卡片内区只到 row17；row18 留给下移后的状态小框，
-     * 不再写卡片底边。状态框自己的上边框就是视觉收边。 */
+    /* CN 三行布局的卡片底边（带圆角）在 row17；状态小框从 row18 起。
+     * 这一行底边就是卡片与状态小框之间的视觉间距，不再用状态框上边框
+     * 充当卡片收边。 */
+    map[17 * 32 + 0] = 0x080Fu;
+    for (tx = 1; tx <= 8; tx++)
+        map[17 * 32 + tx] = 0x081Au;
+    map[17 * 32 + 9] = 0x080Cu;
 }
 
 void SummaryPanel_ExtendBg3(void)

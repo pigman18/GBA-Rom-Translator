@@ -1,7 +1,4 @@
 {
-  "cells": [
-    { "address": "0x083B9920", "x": 5, "y": 5, "tile": 40 },
-    { "address": "0x083B9920", "x": 5, "y": 6, "tile": 41 }
-  ],
+  "cells": [],
   "words": []
 }

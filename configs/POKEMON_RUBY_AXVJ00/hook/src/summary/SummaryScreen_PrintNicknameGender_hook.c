@@ -263,11 +263,26 @@ static void blit_two_glyphs(uint16_t gid0, uint16_t gid1, uint16_t tile_base)
     }
 }
 
+/* 摘要页当前宝可梦结构地址（GRID_DIAG 实测 mon=0x02018010），
+ * MON_DATA_STATUS=0x37。状态标签/状态框/图标统一查这里，不再依赖
+ * 名字钩子的全局标志。 */
+#define SUMMARY_CURRENT_MON ((void *)(uintptr_t)0x02018010u)
+
+static int summary_current_has_status(void)
+{
+    return GET_MON_DATA(SUMMARY_CURRENT_MON, 0x37u) != 0u;
+}
+
 static void put_status_label(void)
 {
     uint16_t maptile;
     unsigned c;
 
+    if (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 3u
+        || !summary_current_has_status()) {
+        clear_status_label();
+        return;
+    }
     blit_two_glyphs(0x0EE3u, 0x0AADu, STATUS_LABEL_TILE); /* 状, 态 */
     for (c = 0u; c < 3u; ++c) {
         maptile = (uint16_t)(((uint16_t)STATUS_LABEL_PAL << 12)
@@ -320,8 +335,8 @@ void SummaryScreen_NameLayoutTiles_hook_C(const uint8_t *name, void *mon)
     else if (g == 0xFEu)
         put_line_c_glyph(col, 0x11u, 0x0Cu);
 
-    /* 信息页/能力页等：画直写「状态」。对战技能页的清除/还原由
-     * SummaryTask_After 在整页任务跑完后处理（见文件末）。 */
+    /* 信息页/能力页等：put_status_label() 内部按当前 mon 状态决定画/清。
+     * 对战技能页的清除/还原由 SummaryTask_After 在整页任务跑完后处理。 */
     put_status_label();
 }
 
@@ -491,13 +506,25 @@ void SummaryPage_After(void)
             set_status_icon_visible(0);
         } else {
             restore_moves_box_col0(2u);
-            restore_bg3_status_row19();
-            put_status_label();
-            set_status_icon_visible(1);
+            if (summary_current_has_status()) {
+                restore_bg3_status_row19();
+                put_status_label();
+                set_status_icon_visible(1);
+            } else {
+                clear_status_label();
+                hide_bg3_status_row19();
+                set_status_icon_visible(0);
+            }
         }
     } else {
-        restore_bg3_status_row19();
-        set_status_icon_visible(1);
+        if (summary_current_has_status()) {
+            restore_bg3_status_row19();
+            set_status_icon_visible(1);
+        } else {
+            clear_status_label();
+            hide_bg3_status_row19();
+            set_status_icon_visible(0);
+        }
     }
     restore_lv_label_if_needed();
 }
@@ -506,12 +533,14 @@ void SummaryTask_After(uint32_t record)
 {
     uint32_t fn;
 
-    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战技能页（page 2）。
-     * 任务槽不是固定的：列表页在 0x03004AA0、详情页在 0x03004A78。
-     * 只认函数指针，不认槽位地址。 */
+    /* 0x0809D7E4 = 信息页任务；0x0809DAC0 = 对战/华丽大赛详情页；
+     * 0x0809DCC0 = 华丽大赛列表页任务（只做 SummaryPage_After 的
+     * 状态清理，不做面板扩展）。任务槽不是固定的：列表页在
+     * 0x03004AA0、详情页在 0x03004A78；只认函数指针，不认槽位。 */
     fn = *(volatile uint32_t *)record & ~1u;
-    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u)
+    if (fn != 0x0809D7E4u && fn != 0x0809DAC0u && fn != 0x0809DCC0u)
         return;
-    SummaryPanel_ExtendBg3();
+    if (fn != 0x0809DCC0u)
+        SummaryPanel_ExtendBg3();
     SummaryPage_After();
 }

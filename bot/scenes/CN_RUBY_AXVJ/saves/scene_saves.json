@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "gameId": "CN_RUBY_AXVJ",
+  "note": "CN 参考采集场景 → 默认存档；存档格式与 POKEMON_RUBY_AXVJ00 共用。",
+  "substitute_notes": {
+    "summary_type_icons.sav": "2026-12-07 复制自 POKEMON_RUBY_AXVJ00/saves/contest_status_roundtrip.sav（火焰鸡麻痹，4 个招式）。"
+  },
+  "scenes": {
+    "summary_type_icons": "summary_type_icons.sav"
+  }
+}

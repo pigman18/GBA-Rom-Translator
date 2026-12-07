@@ -1859,8 +1859,12 @@ def cmd_import(args):
             pal_off = gba_address_to_offset(old_pal)
             pal_comp = detect_lz77(rom, pal_off)
             if pal_comp in ("lz77", "lz77_swap"):
-                print("错误: 压缩调色板暂不支持 --new-palette 扩展，请先导出为 raw")
-                sys.exit(1)
+                # type_icons 这类只换图、颜色不超出原调色板的资产：压缩调色板
+                # 无法原地扩展新色，也不需要 --new-palette；跳过即可，后续
+                # 颜色吸附/编码仍用原压缩调色板解出来的颜色。
+                print(f"  跳过压缩调色板 0x{old_pal:08X} 的 --new-palette 扩展"
+                      f"（{pal_comp}；颜色未超出原板）")
+                continue
             if "palette_size" not in pal_info:
                 pal_size = _auto_palette_size(bytes(rom[pal_off:pal_off + 512]))
             pal_data = bytes(rom[pal_off:pal_off + pal_size])

@@ -160,10 +160,10 @@ static void dmd_draw_normal(volatile uint16_t *map, uint32_t tile_base,
                         (ADDR_FONT_CHS_SMALL + gidx * GRID_GLYPH_BYTES);
                 }
                 v = dmd_glyph_px(g, gx, y);
+                /* 原版状态字实测是单色白（nibble 1），无灰色阴影；
+                 * Small 字库的 14=阴影只剩会糊成灰描边（BUG-36 复查）。 */
                 if (v == 15u)
                     dmd_pair_set(colbuf, x, y, 1u);
-                else if (v == 14u)
-                    dmd_pair_set(colbuf, x, y, 2u);
             }
         }
 

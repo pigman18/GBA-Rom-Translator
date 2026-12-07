@@ -107,6 +107,83 @@ static int dmd_prepare_glyphs(const uint8_t *tokens,
     return 1;
 }
 
+/* ── normal 字号实验（统一渲染器参数：font/pitch/ink/tile_base）──
+ * 4 字 × 12px = 48px，7 列（x=4..51），tile 基址 0x1A0，共 14 tile。
+ * offset 0 只在进化石队伍列表出现，与学习列表不同屏，可复用块 0。 */
+#define DMD_NORMAL_COLS     5u
+#define DMD_NORMAL_X0       4u
+#define DMD_NORMAL_PITCH    10u
+#define DMD_NORMAL_INK_W    10u
+#define DMD_NORMAL_INK_TOP  6u
+#define DMD_NORMAL_INK_H    10u
+
+static void dmd_draw_normal(volatile uint16_t *map, uint32_t tile_base,
+                            const uint8_t *tokens)
+{
+    uint32_t j, y, x;
+
+    for (j = 0u; j < DMD_NORMAL_COLS; ++j)
+    {
+        uint8_t colbuf[64];
+        volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)
+            (BUG36_BG_CHAR_BASE + (tile_base + j) * 32u);
+        volatile uint32_t *dbt = (volatile uint32_t *)(uintptr_t)
+            (BUG36_BG_CHAR_BASE + (tile_base + j + 0x10u) * 32u);
+
+        for (y = 0u; y < 64u; ++y)
+            colbuf[y] = 0u;
+
+        for (y = DMD_NORMAL_INK_TOP; y < DMD_NORMAL_INK_TOP + DMD_NORMAL_INK_H; ++y)
+        {
+            for (x = 0u; x < 8u; ++x)
+            {
+                uint32_t sx = j * 8u + x;
+                uint32_t i, gx;
+                const uint8_t *g;
+                uint8_t v;
+
+                i = 0u;
+                gx = sx;
+                while (gx >= DMD_NORMAL_PITCH)
+                {
+                    gx -= DMD_NORMAL_PITCH;
+                    i++;
+                }
+                if (i >= BUG36_LABEL_CHARS || gx >= DMD_NORMAL_INK_W)
+                    continue;
+                {
+                    const uint8_t *t = tokens + i * 4u;
+                    uint32_t gidx = (uint32_t)GRID_LEAD_ADJUST(t[2]) * 256u + t[3];
+                    if (gidx >= GRID_GLYPH_SLOTS)
+                        continue;
+                    g = (const uint8_t *)(uintptr_t)
+                        (ADDR_FONT_CHS_SMALL + gidx * GRID_GLYPH_BYTES);
+                }
+                v = dmd_glyph_px(g, gx, y);
+                if (v == 15u)
+                    dmd_pair_set(colbuf, x, y, 1u);
+                else if (v == 14u)
+                    dmd_pair_set(colbuf, x, y, 2u);
+            }
+        }
+
+        {
+            const uint32_t *src = (const uint32_t *)(const void *)colbuf;
+            for (y = 0u; y < 8u; ++y)
+                dst[y] = src[y];
+            for (y = 0u; y < 8u; ++y)
+                dbt[y] = src[8u + y];
+        }
+
+        map[j + 1u] = (uint16_t)(tile_base + j);
+        map[j + 1u + 0x20u] = (uint16_t)(tile_base + j + 0x10u);
+    }
+    map[0] = 0u;
+    map[6] = 0u;
+    map[0x20u] = 0u;
+    map[0x26u] = 0u;
+}
+
 static void dmd_draw_label(volatile uint16_t *map, uint32_t tile_base,
                              const uint8_t *glyphs[BUG36_LABEL_CHARS])
 {
@@ -211,8 +288,8 @@ uint32_t DrawMonDescriptorStatus_C(uint32_t monIndex, uint32_t descriptorOffset,
     if (!dmd_prepare_glyphs(tokens, glyphs))
         return 0u;
 
-    dmd_draw_label((volatile uint16_t *)(uintptr_t)map_addr,
-                     BUG36_TILE_BASE + tile_idx * BUG36_TILE_STRIDE,
-                     glyphs);
+    dmd_draw_normal((volatile uint16_t *)(uintptr_t)map_addr,
+                    BUG36_TILE_BASE + tile_idx * BUG36_TILE_STRIDE,
+                    tokens);
     return 1u;
 }

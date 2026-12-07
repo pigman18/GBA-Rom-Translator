@@ -53,6 +53,7 @@
 .include "./patches/battle_textbuff2_reloc.asm"
 .include "./patches/party_fieldmove_names.asm"
 .include "./patches/bug36_learn_status.asm"
+.include "./patches/bag_pocket_names.asm"
 
 ; ---- C 文本引擎（jp2chs 全面接管）/ 字库 / slot 表 ----
 .org GameBinAddresses

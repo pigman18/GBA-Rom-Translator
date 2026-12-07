@@ -170,6 +170,8 @@ DrawMonDescriptorStatus               equ 0x08068EB8
 gDescriptorMapPtrs                    equ 0x0835058C  ; C: ADDR_DESC_MAP_PTRS
 IsDoubleBattle                        equ 0x0807593C
 Bug36_LabelPtrs                       equ 0x087FFF00  ; C: ADDR_BUG36_LABEL_PTRS
+PocketName_LabelPtrs                  equ 0x087FFF80  ; C: ADDR_POCKET_LABEL_PTRS
+PocketName_Params                     equ 0x087FFF94  ; C: ADDR_POCKET_PARAMS
 
 ; 训练家之眼：详情退回后 ListRedraw 需 Blank 右栏（旧 game.h 手工宏，补入源）
 TeListNeedBlank                       equ 0x0203FF8C  ; C: ADDR_TE_LIST_NEED_BLANK

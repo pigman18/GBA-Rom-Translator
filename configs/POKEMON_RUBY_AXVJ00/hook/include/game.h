@@ -42,6 +42,8 @@
 #define ADDR_OPT_PALETTE_OVERRIDE          0x0203FFD0u
 #define ADDR_PLAY_BGM                      0x080724ACu
 #define ADDR_PLAY_SE                       0x080724CCu
+#define ADDR_POCKET_LABEL_PTRS             0x087FFF80u
+#define ADDR_POCKET_PARAMS                 0x087FFF94u
 #define ADDR_POKENAV_BLK_PTR               0x083B4BACu
 #define ADDR_POKENAV_TIP_TABLE0            0x083B8F24u
 #define ADDR_POKENAV_TIP_TABLE1            0x083B8F40u

@@ -15,3 +15,37 @@
 ; 浆果等第二调用 @0x080A0BA8
 .org 0x080A0BA8
     mov r2, 0x10
+
+; =============================================================================
+; 口袋名（BG 固定文字，不是 sprite）— 2026-12-07
+; 静态 0x0809FEB0 / 滑动 0x0809FEF0：前 8 字节改为跳板，回跳 +8。
+; C 侧：src/bag/PocketName_hook.c；文本/字号：patches/bag_pocket_names.asm。
+; =============================================================================
+.org 0x0809FEB0
+    .dh 0x4B00
+    .dh 0x4718
+.org 0x0809FEB4
+    .dh (PocketName_StaticHook | 1) & 0xFFFF
+    .dh ((PocketName_StaticHook | 1) >> 16) & 0xFFFF
+
+; 滑动函数有 4 个参数（r0..r3）；入口跳板用 r3 跳转会覆盖 dir，
+; 所以不改 0x0809FEF0 入口，改唯一调用点 0x0809FDC0 直接 bl entry。
+; entry 返回 0 时重放原函数前 4 条并跳 0x0809FEF8。
+.org 0x0809FDC0
+    ; bl 0x08215284（中继）；手写机器码，避免 armips 标签解析问题
+    .dh 0xF175, 0xFA60
+
+; 低地址中继：0x0809FDC0 距 game.bin(0x08800000) 超过 Thumb BL ±4MB。
+; 中继只做 ldr r3,=hook / bx r3，不碰 r0..r3（dir 完整）。
+.org 0x08215284
+    ; push {r3,lr}; ldr r3,[pc,#8]; bx r3; nop x3; .word hook|1
+    ; 用机器码写：armips 的 Thumb push/ldr 伪指令在此处报参数错误。
+    .dh 0xB508                 ; push {r3, lr} - 保存 dir
+    .dh 0x4B02                 ; ldr r3, [pc, #8] -> 0x08215290
+    .dh 0x4718                 ; bx r3
+    .dh 0x46C0, 0x46C0, 0x46C0
+    .word (PocketName_SlideHook | 1)
+
+; =============================================================================
+
+; =============================================================================

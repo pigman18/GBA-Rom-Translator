@@ -1134,3 +1134,75 @@ gdb:
   address: '0x0880135E'
   description: 'grid_tile_taken 返回后 r0（tm1 路径 3）'
   default: false
+- name: PocketNameStatic
+  address: '0x0809FEB0'
+  description: '口袋名静态绘制 r0=map r1=pocket'
+  cfg:
+    n: 200
+  default: false
+- name: PocketNameSlide
+  address: '0x0809FEF0'
+  description: '口袋名滑动绘制 r0=map r1=count r2=half r3=dir'
+  cfg:
+    n: 200
+  default: false
+- name: PocketNameSlideC
+  address: '0x0880321C'
+  description: '口袋名滑动 C 入口 r0=map r1=count r2=half r3=dir'
+  cfg:
+    n: 40
+  default: false
+- name: PocketNameStaticC
+  address: '0x08803190'
+  description: '口袋名静态 C 入口 r0=map r1=pocket'
+  cfg:
+    n: 20
+  default: false
+- name: PocketNameSlideC2
+  address: '0x0880320C'
+  description: '口袋名滑动 C 新入口 r0=map r1=count r2=half r3=dir'
+  cfg:
+    n: 30
+  default: false
+- name: PocketNameSlideDone
+  address: '0x08800420'
+  description: '口袋名滑动 C 返回 1 成功分支'
+  cfg:
+    n: 30
+  default: false
+- name: PocketNameClearCall
+  address: '0x08051CD8'
+  description: '背包 case0 收尾（已替换为 bl 中继）'
+  cfg:
+    n: 20
+  default: false
+- name: PocketNameClearRelay
+  address: '0x08215464'
+  description: '清屏后重绘中继入口'
+  cfg:
+    n: 20
+  default: false
+- name: PocketNameRedrawC
+  address: '0x088032F4'
+  description: 'PocketName_Redraw_C 入口'
+  cfg:
+    n: 20
+  default: false
+- name: DmdEntry
+  address: '0x08068EB8'
+  description: 'DrawMonDescriptorStatus 入口 r0=monIndex r1=offset'
+  cfg:
+    n: 100
+  default: false
+- name: BagClearDma
+  address: '0x08051E00'
+  description: '背包初始化清屏 DMA（0x06004000+0x14000）'
+  cfg:
+    n: 10
+  default: false
+- name: DmdGlyphCall
+  address: '0x08802FFA'
+  description: 'dmd_draw_normal 调 dmd_glyph_px 前：r0=g r1=mx r2=y'
+  cfg:
+    n: 300
+  default: false

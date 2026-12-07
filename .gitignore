@@ -188,3 +188,6 @@ configs/*/fonts/*_firered*.csv
 # 编辑器/工具目录（2026-12-03）
 .dsh/
 
+
+# 本地 skill 挂载（junction 指向根 skills/，单一来源）
+.claude/skills/

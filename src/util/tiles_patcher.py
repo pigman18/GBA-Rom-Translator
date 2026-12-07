@@ -2089,6 +2089,26 @@ def cmd_import(args):
                     src = int(c[3]) if len(c) > 3 else 0
                     cellmap[(int(c[0]), int(c[1]))] = (int(c[2]), src)
 
+                # ── tiles.config.json：按 meta 地址覆盖指定格的 tile 号/来源 ──
+                # 用于原图 tile 池复用的界面（两个格子共用同一 tile）：
+                # 给其中一格换到空闲 tile 号，避免两个不同汉字互相覆盖。
+                tc_path = tiles_dir / "tiles.config.json"
+                if tc_path.is_file():
+                    tc = json.loads(tc_path.read_text(encoding="utf-8"))
+                    for ov in tc.get("cells", []):
+                        if _normalize_gba_addr(ov.get("address")) != addr:
+                            continue
+                        key = (int(ov["x"]), int(ov["y"]))
+                        if key not in cellmap:
+                            continue
+                        old_e, old_src = cellmap[key]
+                        tile = (int(str(ov["tile"]), 16)
+                                if isinstance(ov["tile"], str) else int(ov["tile"]))
+                        cellmap[key] = ((old_e & ~0x3FF) | (tile & 0x3FF),
+                                        int(ov.get("src", old_src)))
+                        print(f"  tiles.config 覆盖格 ({key[0]},{key[1]}) "
+                              f"tile=0x{tile:X} src={int(ov.get('src', old_src))}")
+
                 # ── 多图块集：一条界面由几块拼成时，逐块就地打补丁 ──
                 # 只做原地写回（不搬迁、不改指针）：翻译只是换同尺寸的图，
                 # 压缩后体积通常不超过原槽位。
@@ -2142,9 +2162,39 @@ def cmd_import(args):
                                                  swap=(scomp == "lz77_swap"))
                             cap = find_lz77_size(bytes(rom), s_off)
                             if len(comp) > cap:
-                                print(f"错误: source {s['address']} 压缩后 {len(comp)}B "
-                                      f"超过原槽位 {cap}B，无法原地写回")
-                                sys.exit(1)
+                                # 与标准 sprite 分支同一套重定位机制：
+                                # 写入空闲区（reloc_base 起）并改所有指向 source 的指针。
+                                ptr_addrs = s.get("pointer_sources")
+                                if ptr_addrs:
+                                    ptr_addrs = [
+                                        int(p["address"], 16) if isinstance(p, dict)
+                                        else int(p, 16)
+                                        for p in ptr_addrs
+                                    ]
+                                else:
+                                    ptr_addrs = scan_pointer_sources(bytes(rom), s_off)
+                                free_start = (reloc_base if reloc_base is not None
+                                              else 0x09200000)
+                                free_addr = find_free_space(
+                                    rom, len(comp), start=free_start, align=4)
+                                if free_addr < 0:
+                                    print("错误: 未找到足够空闲空间")
+                                    sys.exit(1)
+                                free_offset = gba_address_to_offset(free_addr)
+                                if free_offset % 4 != 0:
+                                    free_offset = _align_up(free_offset, 4)
+                                    free_addr = offset_to_gba_address(free_offset)
+                                need_end = free_offset + len(comp)
+                                if need_end > len(rom):
+                                    rom.extend(b"\x00" * (need_end - len(rom)))
+                                rom[free_offset:free_offset + len(comp)] = comp
+                                for ptr_addr in ptr_addrs:
+                                    patch_pointer(rom, gba_address_to_offset(ptr_addr),
+                                                  free_addr)
+                                print(f"  source {s['address']} 超槽位 {cap}B → "
+                                      f"重定位 0x{free_addr:08X}"
+                                      f"（改 {len(ptr_addrs)} 指针）")
+                                continue
                             rom[s_off:s_off + len(comp)] = comp
                         else:
                             if len(new_s) != len(orig):
@@ -2344,6 +2394,18 @@ def cmd_import(args):
             except Exception as e:
                 print(f"错误: 0x{prefix} 写入后自校验失败: {e}")
                 sys.exit(1)
+
+    # ── tiles.config.json：直接覆盖 ROM 中的 16/32 位值（如 tilemap entry）──
+    tc_path = tiles_dir / "tiles.config.json"
+    if tc_path.is_file():
+        tc = json.loads(tc_path.read_text(encoding="utf-8"))
+        for ov in tc.get("words", []):
+            wa = _normalize_gba_addr(ov["address"])
+            woff = gba_address_to_offset(wa)
+            val = int(str(ov["value"]), 16) if isinstance(ov["value"], str) else int(ov["value"])
+            size = int(ov.get("size", 4))
+            rom[woff:woff + size] = val.to_bytes(size, "little")
+            print(f"  覆盖 ROM 0x{wa:08X} [{size}B] = 0x{val:0{size * 2}X}")
 
     # ── 保存 ──
     output_path.write_bytes(rom)

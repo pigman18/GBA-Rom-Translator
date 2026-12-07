@@ -2107,3 +2107,64 @@ origin 同页可停留查看。
 - 默认麻痹存档（火焰鸡 status=0x40）：信息/对战页保留 `D22A..`；
   华丽大赛列表页仍残留（引擎在摘要钩子后重画；健康路径无此问题）
   ——已知遗留，下一轮按 page3 地址 hook 处理。
+
+## 三十九、BUG-46 华丽大赛技能页详情往返后状态框/Lv 错误（2026-12-07 定案并修复，用户验收）
+
+### 现象
+
+page2「对战技能」查看招式详情会暂时隐藏状态框，返回列表正常恢复；
+page3「华丽大赛技能」查看详情也隐藏状态框，但返回列表后只剩错误状态框
+（白色胶囊缺下半、无まひ），且 C 行 `Lv` 小字丢失（只剩 `36`）。
+用户 2026-12-07 截图与实机反馈。
+
+### 根因（动态）
+
+- 白色状态框（BG3 row18/19）、状态图标（OAM）、框内「まひ」都由游戏自己
+  隐藏/恢复；`hide_bg3_status_row19()` / `restore_bg3_status_row19()` /
+  `set_status_icon_visible()` 是我们额外写的流程，page3 返回列表时
+  `restore_bg3_status_row19` 未生效，row19 停在 `0001`，框只剩上半。
+- `restore_lv_label_if_needed()` 在 S07 补写 C 行 col3 的 `Lv`；page3 列表
+  任务 `0x0809DCC0` 不进 S07，且详情关闭/卡片重绘在 S07 之后擦掉 c3，
+  补写不保留。
+- 详情页游戏只擦「状态」上半行；不主动清时 row19 的 `D22B/D22D/D22F`
+  残留在详情面板左下角。
+
+### 最小实验
+
+从 BUG-44 验收点 `2f4c868` 拉 `experiment/status-minimal`，把上述 6 个状态
+函数全部改成空操作，产物 `9d9f8f90…`。实测：
+
+- page2/page3 详情进出的 BG3 row18/19 均由游戏恢复成模板
+  （`0004…/0804…`），图标与まひ正常；
+- 列表页不再有我们的「状态」标签和 `Lv`（因为这两项本来就是钩子补画）。
+
+结论：BG3/OAM 状态流程应整体删除，只保留「状态」标签和 `Lv` 两处补画。
+
+### 修复
+
+- 删除 `hide_bg3_status_row19` / `restore_bg3_status_row19` /
+  `set_status_icon_visible` 及全部调用；BG3 状态框与图标交还游戏。
+- `SummaryScreen_NameLayoutTiles_hook_C` 末尾统一调用
+  `put_status_label()` + `restore_lv_label_if_needed()`。page2 列表任务
+  `0x0809DBE0`、page3 列表任务 `0x0809DDEC` 每帧都重入名字钩子
+  `0x0809D230`，两项标签随列表重绘保留。
+- `SummaryPage_After` 仅在详情页调用 `clear_status_label()`（只清
+  `0x22A..0x22F` 自身字模，不碰 BG3/OAM），消除 row19 下半行残留；
+  page2 招式框左扩/col0 还原与 `SummaryPanel_ExtendBg3` 保留。
+- `SummaryTask_After` 回到只认 `0x0809D7E4` / `0x0809DAC0`，不再处理
+  page3 列表任务。
+- `PrintNextChar_hook.c` 未改；无新增位置坐标。
+- commit `4345d37`；产物 `4b5819ce…`；`game.bin` 19,512 B。
+
+### 验证
+
+- 场景 `contest_status_roundtrip`（`bot/scenes/POKEMON_RUBY_AXVJ00/
+  saves/contest_status_roundtrip.sav`，火焰鸡麻痹 status=0x40）：
+  `20261207T163005_277411/translated` 帧 102（page2 列表后）/163
+  （page3 列表后）BG0 row16/17 c3 = `F206/F207`、row18/19 c1..3 =
+  `D22A/D22C/D22E`、`D22B/D22D/D22F`；BG3 row18/19 为模板
+  `0004…/0804…`。详情帧 81/142 row18/19 c1..3 全 `F000`，无残留。
+- 健康回归（同一场景 + `bug39_oddish_name_v2.sav`，巨沼怪 status=0）：
+  `20261207T163154_375840/translated` 帧 50/102/111/163 有 `Lv`
+  `F206/F207`，无「状态」标签，BG3 row18/19 全 `0001`，无白色框。
+- 用户实机验收通过（2026-12-07）。

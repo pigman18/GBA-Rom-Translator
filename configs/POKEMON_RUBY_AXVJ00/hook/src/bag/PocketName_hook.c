@@ -10,7 +10,9 @@
  * 表里的 tile 号与 BG1/BG2 其它 UI 共用 char（0x06004000），
  * 直接替换 tileset tile 会连累其它引用（18 帧 dump 里 0x21..0x43 多处共用）。
  * 因此本 hook 只接管这两个绘制函数：运行时用 normal 字库把文本画到
- * 专用 tile 区（默认 0x45..0x4C 上排 / 0x55..0x5C 下排），再写 map。
+ * 专用 tile 区（默认 0x80..0x87 上排 / 0x90..0x97 下排），再写 map。
+ * 注意不能选 0x45..：图标下排 tile 0x47/0x48 与名字 tile 池共用，
+ * 早期 0x45 方案把图标下半改写成残字（BG1/BG2 map 差异取证）。
  * 文本与字号来自 patches/bag_pocket_names.asm。
  *
  * ═══ 参数（patch 注入）═══
@@ -91,17 +93,28 @@ static const uint8_t *pn_glyph(const uint8_t *tokens, int i)
         (ADDR_FONT_CHS_NORMAL + gidx * GRID_GLYPH_BYTES);
 }
 
+/* 64B 列缓冲（上 32B + 下 32B），4bpp 低半字节=左像素。 */
+static void pn_pair_set(uint8_t *p, unsigned x, unsigned y, uint8_t v)
+{
+    unsigned off = ((y >= 8u) ? 32u : 0u)
+                 + (y & 7u) * 4u + ((x & 7u) >> 1);
+    uint8_t b = p[off];
+    if (x & 1u)
+        p[off] = (uint8_t)((b & 0x0Fu) | (uint8_t)(v << 4));
+    else
+        p[off] = (uint8_t)((b & 0xF0u) | (uint8_t)(v & 0x0Fu));
+}
+
 /* 渲染名字行 row 的第 ncol 列（8×16 像素）。row 0 = 表行 0（空白）。 */
-static void pn_render_col(int row, int ncol, uint8_t out[PN_H][8])
+static void pn_render_col(int row, int ncol, uint8_t colbuf[64])
 {
     const uint8_t *tokens;
     unsigned pitch, ink_top, ink_h;
     int n, i, x, y, x0;
     unsigned text_w;
 
-    for (y = 0; y < (int)PN_H; ++y)
-        for (x = 0; x < 8; ++x)
-            out[y][x] = (y == 0 || y == (int)PN_H - 1) ? PN_C_BORDER : PN_C_BG;
+    for (y = 0; y < 64; ++y)
+        colbuf[y] = (uint8_t)((y < 4u || y >= 60u) ? 0x66u : 0xAAu);
 
     if (row <= 0 || row > 5)
         return;
@@ -147,38 +160,25 @@ static void pn_render_col(int row, int ncol, uint8_t out[PN_H][8])
                 continue;
             v = pn_glyph_px(g, mx, (unsigned)y);
             if (v == PN_C_INK || v == PN_C_SHADOW)
-                out[y][x] = v;
+                pn_pair_set(colbuf, (unsigned)x, (unsigned)y, v);
         }
     }
 }
 
-static void pn_write_col(const uint8_t out[PN_H][8],
+static void pn_write_col(const uint8_t colbuf[64],
                          volatile uint8_t *char_base, unsigned tile_top)
 {
-    unsigned y, x;
-    volatile uint8_t *top = char_base + tile_top * 32u;
-    volatile uint8_t *bot = char_base + (tile_top + 0x10u) * 32u;
+    unsigned i;
+    volatile uint32_t *top = (volatile uint32_t *)(uintptr_t)
+        (char_base + tile_top * 32u);
+    volatile uint32_t *bot = (volatile uint32_t *)(uintptr_t)
+        (char_base + (tile_top + 0x10u) * 32u);
+    const uint32_t *src = (const uint32_t *)(const void *)colbuf;
 
-    for (y = 0; y < 8u; ++y)
-    {
-        for (x = 0; x < 8u; ++x)
-        {
-            uint8_t vt = out[y][x];
-            uint8_t vb = out[y + 8u][x];
-            volatile uint8_t *pt = top + y * 4u + (x >> 1);
-            volatile uint8_t *pb = bot + y * 4u + (x >> 1);
-            if (x & 1u)
-            {
-                *pt = (uint8_t)((*pt & 0x0Fu) | (uint8_t)(vt << 4));
-                *pb = (uint8_t)((*pb & 0x0Fu) | (uint8_t)(vb << 4));
-            }
-            else
-            {
-                *pt = (uint8_t)((*pt & 0xF0u) | (uint8_t)(vt & 0x0Fu));
-                *pb = (uint8_t)((*pb & 0xF0u) | (uint8_t)(vb & 0x0Fu));
-            }
-        }
-    }
+    for (i = 0u; i < 8u; ++i)
+        top[i] = src[i];
+    for (i = 0u; i < 8u; ++i)
+        bot[i] = src[8u + i];
 }
 
 static int pn_prepare(uint32_t map, unsigned *tile_base,
@@ -192,8 +192,11 @@ static int pn_prepare(uint32_t map, unsigned *tile_base,
     if (((cnt >> 2) & 3u) != 1u)          /* charBase 必须是 1 → 0x06004000 */
         return 0;
     tb = pn_param(3);
-    if (tb < 0x40u || tb > 0x70u)
-        tb = 0x45u;
+    /* 0x40..0x4E 是图标/名字共享池（图标 0x37/0x38/0x47/0x48，实测被
+     * 0x45 方案覆盖成残字）；用 0x7E 以上的空闲区，上排 0x80..0x87、
+     * 下排 0x90..0x97，当前 BG1/BG2 map 均未引用。 */
+    if (tb < 0x7Eu || tb > 0x3E8u)
+        tb = 0x80u;
     *tile_base = tb;
     *char_base = (volatile uint8_t *)PN_BG_CHAR_BASE;
     return 1;
@@ -208,7 +211,7 @@ static void pn_write_map(volatile uint16_t *m, unsigned tile_base, unsigned col)
 /* 静态：显示第 pocket 个口袋名（1..5），整条 8 列都写。 */
 uint32_t PocketName_DrawStatic_C(uint32_t map, uint32_t pocket)
 {
-    uint8_t out[PN_H][8];
+    uint8_t colbuf[64];
     volatile uint8_t *char_base;
     unsigned tile_base, col;
     volatile uint16_t *m;
@@ -222,8 +225,8 @@ uint32_t PocketName_DrawStatic_C(uint32_t map, uint32_t pocket)
     m = (volatile uint16_t *)(uintptr_t)map;
     for (col = 0; col < PN_COLS; ++col)
     {
-        pn_render_col((int)pocket, (int)col, out);
-        pn_write_col(out, char_base, tile_base + col);
+        pn_render_col((int)pocket, (int)col, colbuf);
+        pn_write_col(colbuf, char_base, tile_base + col);
         pn_write_map(m, tile_base + col, col);
     }
     return 1u;
@@ -233,7 +236,7 @@ uint32_t PocketName_DrawStatic_C(uint32_t map, uint32_t pocket)
 uint32_t PocketName_DrawSlide_C(uint32_t map, uint32_t count,
                                 uint32_t half, uint32_t dir)
 {
-    uint8_t out[PN_H][8];
+    uint8_t colbuf[64];
     int d = (int)(int8_t)(dir & 0xFFu);
     int base, col;
     unsigned tile_base;
@@ -265,16 +268,16 @@ uint32_t PocketName_DrawSlide_C(uint32_t map, uint32_t count,
             name = 0;
             ncol = 0;
         }
-        pn_render_col(name, ncol, out);
-        pn_write_col(out, char_base, tile_base + (unsigned)col);
+        pn_render_col(name, ncol, colbuf);
+        pn_write_col(colbuf, char_base, tile_base + (unsigned)col);
         pn_write_map(m, tile_base + (unsigned)col, (unsigned)col);
     }
     return 1u;
 }
 
 /* 背包初始化会 DMA 清空 0x06004000+0x14000（GDB watch 实证），把前面
- * 静态 hook 写的 tile 覆盖。0x08051CDC（状态机 case 0 收尾）调用本函数
- * 重绘一次；pocket 从 EWRAM 保存值读。 */
+ * 静态 hook 写的 tile 覆盖。当前未接线（0x08051CDC 重绘中继会黑屏/停摆，
+ * 已移除）；保留此函数供后续排查，不参与构建行为。 */
 uint32_t PocketName_Redraw_C(void)
 {
     uint32_t p = (uint32_t)PN_BAG_POCKET;

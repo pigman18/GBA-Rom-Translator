@@ -25,7 +25,7 @@ PocketNameLabelTable:
 
 .org PocketName_Params
     ; pitch, ink_top, ink_h, tile_base
-    .byte 12, 3, 12, 0x45
+    .byte 12, 3, 12, 0x80
     .byte 0, 0, 0, 0
 
 PocketNameText_Dougu:              ; 道具

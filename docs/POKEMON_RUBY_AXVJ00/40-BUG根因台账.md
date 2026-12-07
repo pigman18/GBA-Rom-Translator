@@ -2009,3 +2009,65 @@ origin 同页可停留查看。
   `start_menu` 56 帧零差；`options` 91 帧中 13 帧 1~4 px 阴影/动画差，
   同产物重跑为 0，判时序非功能回归。
 - 状态：**bot 验证通过，待用户实机验收**；本轮未提交。
+
+## 三十七、BUG-44 华丽大赛技能页「干扰」的「干」字黑竖条（2026-12-07 定案并修复，用户实机验收）
+
+### 现象
+
+用户实机 27.png：华丽大赛技能页详情左框「干扰」的「干」字中间/左侧一条
+黑竖条；对战技能页「威力/命中」正常。12px 标签占 3 个 tile 列，中间 4px
+是共享列（「干」右 4px + 「扰」左 4px）。
+
+### 复现
+
+- 场景：`_probe_bug44_contest`（默认 `_probe_bug44_user.sav` 替补存档；
+  Route118）。产物 `5d1c484A…`。
+- 修复前 run：`_probe_bug44_contest/20261207T125844_141317`（详情帧 093
+  有黑条）；修复后 run：`.../20261207T134454_830204`。
+
+### 根因（动态）
+
+- GRID_DIAG 抓到标签窗口：`fg=1 / bg=0 / winC=1 / winD=0 / winE=8 /
+  palette=D`；BDF 的「干」（`normal.bdf`/`normal.base.bdf`）与阴影层
+  （`normal.shadow.bdf`）都正常，**不是 BDF 字形，也不是阴影算法/窗口色**。
+- 黑条像素在共享列，对应引擎原版日文标签 tile `0x1F0..0x1F5` 的 2bpp
+  数据（nibble 1/2/8，index 2 纯黑）。`SummaryPage_After`（S07）执行时
+  BG0 row17 col2 仍是 `F000`；引擎在 S07 之后才把这组 tile 写回。
+- 在 S07 里重画 `0x1F0..`、改窗口阴影色（两次）、改 0x230 后置钩子，
+  截图都与修复前**逐像素 0 差**（黑条仍在），证明问题在标签 tile 的
+  写入时序/落址，不在颜色。
+
+### 修复
+
+- `PrintNextChar_hook.c` 的 `grid_emit`：page=3 标签迁移基址从
+  `0x1F0` 改为 `0x230`（`0x230..0x237` 空闲池，tilemap 未引用，
+  不在页面任务的 0x180..0x1FF 清块内）。
+- `grid_load`：page=3、`ty==17`、`curX 2/3`、`col 3/4` 的共享列
+  实指过滤上限放开到 `GRID_TILE_BITS`，保证第二字右缘正确。
+- 删除 S07 中无效的 `put_contest_label` / `contest_label_present`；
+  `put_status_label` 抽成 `blit_two_glyphs`（行为不变）。
+- commit：`2f4c868`；产物 SHA256
+  `5d1c484a01c05c963e4854a1b730729433795d3d7a898f0b54bf1adc724afc4e`；
+  `game.bin` 19,860 B。
+
+### 验证（bot 逐像素）
+
+- 修复后 `_probe_bug44_contest/20261207T134454_830204` 93 帧：
+  - BG0 row17 = `D230/D232/D234`，row18 = `D231/D233/D235`；
+  - 「干扰」完整，无黑条；
+  - 与修复前 `20261207T125844_141317` 同帧 diff bbox 仅
+    `(24,138)-(28,150)`（黑条区域），文字其余部分不变。
+- 回归 `pokemon_menu/20261207T134512_044771` 95 帧：信息页/华丽大赛
+  列表页「状态」正常；无回归。
+- 用户实机验收通过（2026-12-07）。
+
+### 途中事故（已回退/无效）
+
+- 第一次在 `SummaryPage_After` 重画 `0x1F0..`：截图 0 差。
+- 第二次改窗口阴影色 `sh=2→8`（条件 `page==3 && sh==2`）：未命中，
+  tile 数据不变。
+- 第三次改到 `0x230` 后置钩子：gate `moves_detail_open(3u)` 在
+  `SummaryPage_After` 时为 false，tile 0x230 全 0；改用
+  `contest_label_present` 后同样为 false（map 仍是 F000）。
+- 最终确认标签 map/tile 就是 `grid_emit` 写的，改源头迁移基址即可；
+  不再依赖 S07 后置钩子。

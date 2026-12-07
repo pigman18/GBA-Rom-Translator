@@ -210,20 +210,19 @@ static void clear_status_label(void)
     }
 }
 
-static void put_status_label(void)
+static void blit_two_glyphs(uint16_t gid0, uint16_t gid1, uint16_t tile_base)
 {
-    static const uint16_t gid[2] = { 0x0EE3u, 0x0AADu }; /* 状, 态（0x0AAD 才是字库里的态） */
+    const uint16_t gid[2] = { gid0, gid1 };
     uint8_t buf[3][16][4];
     const uint8_t *font;
     volatile uint32_t *dst;
     const uint32_t *src;
-    uint16_t maptile;
-    unsigned g, sx, sy, c, k, x, y;
+    unsigned g, sx, sy, c, k;
 
     for (c = 0u; c < 3u; ++c)
-        for (y = 0u; y < 16u; ++y)
+        for (sy = 0u; sy < 16u; ++sy)
             for (k = 0u; k < 4u; ++k)
-                buf[c][y][k] = 0u;
+                buf[c][sy][k] = 0u;
 
     for (g = 0u; g < 2u; ++g) {
         font = (const uint8_t *)(uintptr_t)(NORMAL_FONT_ADDR
@@ -252,15 +251,25 @@ static void put_status_label(void)
 
     for (c = 0u; c < 3u; ++c) {
         dst = (volatile uint32_t *)(uintptr_t)(
-            VRAM_TILE_ADDR + (uint32_t)(STATUS_LABEL_TILE + 2u * c) * 32u);
+            VRAM_TILE_ADDR + (uint32_t)(tile_base + 2u * c) * 32u);
         src = (const uint32_t *)(const void *)&buf[c][0][0];
         for (k = 0u; k < 8u; ++k)
             dst[k] = src[k];
         dst = (volatile uint32_t *)(uintptr_t)(
-            VRAM_TILE_ADDR + (uint32_t)(STATUS_LABEL_TILE + 2u * c + 1u) * 32u);
+            VRAM_TILE_ADDR + (uint32_t)(tile_base + 2u * c + 1u) * 32u);
         src = (const uint32_t *)(const void *)&buf[c][8][0];
         for (k = 0u; k < 8u; ++k)
             dst[k] = src[k];
+    }
+}
+
+static void put_status_label(void)
+{
+    uint16_t maptile;
+    unsigned c;
+
+    blit_two_glyphs(0x0EE3u, 0x0AADu, STATUS_LABEL_TILE); /* 状, 态 */
+    for (c = 0u; c < 3u; ++c) {
         maptile = (uint16_t)(((uint16_t)STATUS_LABEL_PAL << 12)
                              | (uint16_t)(STATUS_LABEL_TILE + 2u * c));
         BG0_TEXT_MAP[18u * 32u + 1u + c] = maptile;

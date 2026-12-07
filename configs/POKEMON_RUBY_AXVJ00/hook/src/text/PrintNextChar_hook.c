@@ -1840,9 +1840,13 @@ static void grid_emit(TextPrinter *win, GridTarget *t,
             /* BUG-43：摘要「命中」标签是 12px 文本，本征 tile 0x027..0x02D
              * 与描述窗同一 arena；描述 12px 字模按本征 0x027 写回，
              * 覆盖标签首字（GDB SummaryStore #18/#19 实证）。
-             * 标签固定搬到 charBase 末尾 0x1F0..0x1F7（tilemap 未引用、
-             * VRAM 全空，GDB 取证），描述继续用 0x027，互不覆盖。 */
-            t0 = (uint16_t)(0x1F0u + (t0 - 0x027u));
+             * 对战技能页固定搬到 0x1F0..0x1F7；华丽大赛页（page=3）的
+             * 引擎原版日文标签会在 SummaryPage_After 之后重写 0x1F0..，
+             * 所以 page=3 改落到空闲池 0x230..0x237（tilemap 无引用）。 */
+            uint16_t label_base =
+                (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 3u)
+                ? 0x230u : 0x1F0u;
+            t0 = (uint16_t)(label_base + (t0 - 0x027u));
         } else {
             if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
 #ifdef BAG_DBG
@@ -2198,11 +2202,15 @@ static void grid_load(TextPrinter *win, GridTarget *t,
          * 第二字 phase=4 的挑回必须读回第一字刚写进 0x1F4 的右 4px；
          * 若仍按 0x1F0 上限过滤，tilemap 实指的 0x1F4 会被丢弃，
          * 退回去读自然 tile 0x02B，命字右半就变成别的字。
-         * 只对「摘要标签共享列」放开上限，其余窗口/列照旧。 */
+         * 对战技能页放开 curX3/col4；华丽大赛页（page=3）标签落到
+         * 0x230.. 后，第二字在 curX2/3、col3/4，也要放开。 */
         if (grid_is_summary_window(win)
             && ty == 17u
-            && win_u8(win, WIN_CURSOR_X) == 3u
-            && t->col == 4u)
+            && ((win_u8(win, WIN_CURSOR_X) == 3u && t->col == 4u)
+                || (*(volatile uint8_t *)(uintptr_t)0x0201800Bu == 3u
+                    && win_u8(win, WIN_CURSOR_X) >= 2u
+                    && win_u8(win, WIN_CURSOR_X) <= 3u
+                    && t->col >= 3u && t->col <= 4u)))
             hi = GRID_TILE_BITS;
 
         if (tpl) {

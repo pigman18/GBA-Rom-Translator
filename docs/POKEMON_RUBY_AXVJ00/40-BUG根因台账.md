@@ -2071,3 +2071,39 @@ origin 同页可停留查看。
   `contest_label_present` 后同样为 false（map 仍是 F000）。
 - 最终确认标签 map/tile 就是 `grid_emit` 写的，改源头迁移基址即可；
   不再依赖 S07 后置钩子。
+
+## 三十八、BUG-45 无异常状态宝可梦摘要页残留「状态」标签（2026-12-07 定案并修复健康路径，用户验收）
+
+### 现象
+
+无异常状态的宝可梦（蘑蘑菇）在摘要信息/对战技能页左下角棕色底上仍显示
+「状态」二字；用户 2026-12-07 截图。
+
+### 根因（动态）
+
+- 状态标签 `put_status_label()` 由名字钩子/page2 恢复分支调用；名字钩子的
+  全局标志在页面/宝可梦切换时不可靠。
+- GRID_DIAG/GDB：摘要当前 mon 在 `0x02018010`；健康大颚蚁
+  `GetMonData(0x37)=0`、`mon+0x50=0`；但 BG0 row18/19 `D22A..` 仍由
+  `put_status_label`（PC `0x08803B46`）写入。
+- 状态标签/框/图标必须按当前摘要 mon 的状态决定；page3 列表任务
+  `0x0809DCC0` 未进 S07，列表页状态标签残留。
+
+### 修复
+
+- 摘要层 `summary_current_has_status()`：
+  `GetMonData((void*)0x02018010, MON_DATA_STATUS=0x37)`。
+- `put_status_label()` 自检：page==3 或状态 0 → `clear_status_label()` 返回。
+- `SummaryPage_After` page2/信息页恢复分支用同一 helper 控制标签/框/图标；
+  `SummaryTask_After` 纳入 `0x0809DCC0`（只清状态，不扩展面板）。
+- `PrintNextChar_hook.c` 未改。
+- commit `62e4542`；产物 `b357d6e4…`；`game.bin` 20,104 B。
+
+### 验证
+
+- 健康替补存档（大颚蚁 status=0）：`pokemon_menu/20261207T144016_269311`
+  帧 060/082/093 row18/19 全 `F000`；信息/对战/华丽大赛列表页截图
+  无「状态」；状态框/图标隐藏；用户验收通过。
+- 默认麻痹存档（火焰鸡 status=0x40）：信息/对战页保留 `D22A..`；
+  华丽大赛列表页仍残留（引擎在摘要钩子后重画；健康路径无此问题）
+  ——已知遗留，下一轮按 page3 地址 hook 处理。

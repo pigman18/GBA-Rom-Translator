@@ -55,6 +55,7 @@
 .include "./patches/bug36_learn_status.asm"
 .include "./patches/bag_pocket_names.asm"
 .include "./patches/nav_title.asm"
+.include "./patches/bg3_radar.asm"
 
 ; ---- C 文本引擎（jp2chs 全面接管）/ 字库 / slot 表 ----
 .org GameBinAddresses

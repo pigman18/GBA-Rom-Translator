@@ -17,7 +17,7 @@ description: 同场景找美/日版同位图，区分 sprite 与 BG tile，按�
 
 - 用 `bot-scene-builder` 生成的同一场景，另跑一次 CN 参考版
   （`--origin`/`--translated` 都指 CN ROM，必要时 `--no-prove`），取与日版同帧；
-- 先分层：`python scripts/tilemap/render_layers.py <run> --frame <N> --layer bg0..bg3/oam`；
+- 先分层：`python scripts/tilemap/render_layers.py <run> --frame <N> --export-all work/_layers`（一次导出 bg0–3/oam/all，判断要素是 sprite、BG tile 还是纯文本）；
 - 再查 OAM：解析 `<N>.oam.bin`（每 8B：attr0/attr1/attr2/attr3），确认是否 OBJ sprite；
 - 两侧都找不到 → 再查 palette/window/obj-window，不要直接猜。
 

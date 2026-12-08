@@ -1564,6 +1564,166 @@ def _on_vram_store(gdb, regs, ctx, cfg):
              % (addr, t0, r1, r3, regs.get("r14", 0) & ~1))
 
 
+_VRAM_SNAP_K = 0
+
+
+@handler("VramSnap")
+def _on_vram_snap(gdb, regs, ctx, cfg):
+    """VBlank 入口：每 N 次命中保存一份 VRAM 快照，供离线定位 A/B 条。"""
+    global _VRAM_SNAP_K
+    if not getattr(ctx, "_vram_snap_hello", False):
+        ctx._vram_snap_hello = True
+        ctx.log("[VramSnap] handler active")
+    every = int(cfg.get("every") or 500)
+    hits = getattr(ctx, "_vram_snap_hits", 0) + 1
+    ctx._vram_snap_hits = hits
+    if hits % every != 0:
+        return
+    _VRAM_SNAP_K += 1
+    out = Path(ctx.logpath).parent / ("vram_snap_%03d.bin" % _VRAM_SNAP_K)
+    # 布局：0x0000 起 0x2000 = VRAM tile 0x000..0x0FF；
+    #       0x2000 起 0x1000 = BG2 map（0x0600E000..0x0600F000）；
+    #       0x3000 起 0x1000 = BG0 map（含 0x0600F800）
+    buf = bytearray()
+    try:
+        for base, size in ((0x0600E000, 0x2000),):
+            for off in range(0, size, 0x100):
+                chunk = bytes(gdb.read_mem(base + off, 0x100))
+                if len(chunk) != 0x100:
+                    ctx.log("[VramSnap] short read 0x%X len=%d" % (base + off, len(chunk)))
+                    return
+                buf.extend(chunk)
+    except Exception as e:  # noqa: BLE001 — 诊断探针，任何失败都要看得见
+        ctx.log("[VramSnap] read fail: %r" % (e,))
+        return
+    out.write_bytes(bytes(buf))
+    ctx.log("[VramSnap] hits=%d -> %s" % (hits, out))
+
+
+@handler("IntrCallbacks")
+def _on_intr_callbacks(gdb, regs, ctx, cfg):
+    """0x080003B0：读 IWRAM 回调指针（0x030016E0/0x030016E4），确认 VBlank/HBlank。"""
+    raw = _read_mem(gdb, 0x030016E0, 8)
+    if len(raw) < 8:
+        return
+    a = u32(raw, 0)
+    b = u32(raw, 4)
+    if not ctx._hit((a, b)):
+        return
+    ctx.log("")
+    ctx.log("[IntrCallbacks] 0x030016E0=0x%08X 0x030016E4=0x%08X" % (a, b))
+
+
+@handler("NavMenuText")
+def _on_nav_menu_text(gdb, regs, ctx, cfg):
+    """Menu_PrintText（0x0806F16C）：记录底部区域（top>=15）的所有打印。
+
+    用途：A/B 提示走 Menu_PrintText，直接抓原文（F7 中文 / PCS 日文）。
+    """
+    buf = regs.get("r0", 0)
+    left = regs.get("r1", 0) & 0xFF
+    top = regs.get("r2", 0) & 0xFF
+    if top < 15:
+        return
+    data = _read_ff_text(gdb, buf)
+    if not data:
+        return
+    lr = regs.get("r14", 0) & ~1
+    if not ctx._hit((buf, data[:64], left, top, lr)):
+        return
+    ctx.log("")
+    ctx.log("[NavMenuText] buf=0x%08X left=%d top=%d pxY=%d LR=0x%08X"
+            % (buf, left, top, top * 8, lr))
+    ctx.log("  bytes=%s" % data[:64].hex(" "))
+    try:
+        ctx.log("  内容=%r" % (ctx.text_of(data)[:64],))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@handler("ChsPrint")
+def _on_chs_print(gdb, regs, ctx, cfg):
+    """PrintNextChar 入口（0x080032F8）：只记录当前字符为 F7（中文）的命中。
+
+    用途：确认某段文字是否真的走文本引擎（A/B 提示排查）。
+    """
+    win = regs.get("r0", 0)
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    raw = _read_mem(gdb, win, 0x24)
+    if len(raw) < 0x20:
+        return
+    tptr = u32(raw, 0x10)
+    idx = u16(raw, 0x14)
+    cur = (tptr + idx) & 0xFFFFFFFF
+    if not (0x08000000 <= cur < 0x0A000000 or 0x02000000 <= cur < 0x03008000):
+        return
+    seg = _read_mem(gdb, cur, 6)
+    if len(seg) < 4 or seg[0] != 0xF7 or seg[1] != 0x00:
+        return
+    if not ctx._hit((cur, seg)):
+        return
+    ctx.log("")
+    ctx.log("[ChsPrint] win=0x%08X text=0x%08X idx=%d bytes=%s "
+            "tm=%d fn=%d curX=%d curY=%d TB=0x%X"
+            % (win, tptr, idx, seg.hex(" "), raw[0x0A], raw[0x0B],
+               raw[0x1A], raw[0x1C], u16(raw, 0x16)))
+
+
+@handler("RibbonIcon")
+def _on_ribbon_icon(gdb, regs, ctx, cfg):
+    """DrawMonRibbonIcons 内 tile 计算点：记录奖章表索引（是否越界）。"""
+    r8 = regs.get("r8", 0)
+    r1 = regs.get("r1", 0)
+    if not (0x083B0000 <= r8 <= 0x083C1000):
+        return
+    if not ctx._hit((r8, r1)):
+        return
+    ctx.log("[RibbonIcon] table=0x%08X idx*4=%d (idx=%d)" % (r8, r1, r1 // 4))
+
+
+@handler("VblankMap")
+def _on_vblank_map(gdb, regs, ctx, cfg):
+    """VBlank 尾部（0x080003C8）：A/B 条 map 行 + tile 0x280 区。
+
+    用途：bot 的 keysRead 快照发生在主循环绘制之前，A/B 条不在 vram.bin；
+    本探针在 VBlank 中断尾部读，能看到绘制后的 map/tile 实际内容。
+    """
+    oam = _read_mem(gdb, 0x07000000, 0x400)
+    if not getattr(ctx, "_oam_read_probe", False):
+        ctx._oam_read_probe = True
+        ctx.log("[VblankOam] oam_len=%d head=%s" % (len(oam), oam[:16].hex(" ")))
+    objs = []
+    for i in range(128):
+        if len(oam) < (i + 1) * 8:
+            break
+        a0, a1, a2, a3 = (oam[i*8] | (oam[i*8+1] << 8),
+                          oam[i*8+2] | (oam[i*8+3] << 8),
+                          oam[i*8+4] | (oam[i*8+5] << 8),
+                          oam[i*8+6] | (oam[i*8+7] << 8))
+        y = a0 & 0xFF
+        x = a1 & 0x1FF
+        if x > 240: x -= 512
+        hide = (a0 >> 9) & 1
+        mode = (a0 >> 8) & 3
+        if hide or mode == 2:
+            continue
+        tile = a2 & 0x3FF
+        pal = (a2 >> 12) & 0xF
+        # 只报底部区域（y>=130）的 sprite，并附带该 sprite 的 tile 区前 32B
+        if 0 <= x < 240 and 0 <= y < 160:
+            objs.append("%d:y%d x%d t=0x%X p=%d" % (i, y, x, tile, pal))
+    if not objs:
+        return
+    tile_bytes = _read_mem(gdb, 0x06012E00, 0x20)  # OBJ tile 0x170
+    key = (tuple(objs), tile_bytes)
+    if not ctx._hit(key):
+        return
+    ctx.log("")
+    ctx.log("[VblankOam] " + " | ".join(objs))
+    ctx.log("  obj_tile170=%s" % tile_bytes.hex(" "))
+
+
 @handler("WatchAppend")
 def _on_watch_append(gdb, regs, ctx, cfg):
     """StringCopy(0x080042E8) 入口: 只记录 src 含日文名字节 96 5c 84 ae 73 的调用。"""

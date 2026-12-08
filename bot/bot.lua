@@ -1013,6 +1013,15 @@ local function snapshot(fr, st, stable_n, ok, name_override, with_dumps)
 
     emu:screenshot(base .. ".png")
 
+    -- ★ 诊断用（BOT_VRAM_POST=1）：截图后再读一次 VRAM。
+    --   用途：A/B 提示这类「主循环绘制后立刻被 VBlank 清掉」的元素，
+    --   读取相位决定能否看到；先读内存再截图的默认顺序抓不到时，
+    --   用这一份对比截图相位之后的 VRAM。
+    if os.getenv("BOT_VRAM_POST") == "1" and with_dumps then
+        local vram2 = emu:readRange(0x06000000, 0x18000)
+        if vram2 then wr(base .. ".vram_post.bin", vram2) end
+    end
+
     if with_dumps then
         if vram then wr(base .. ".vram.bin", vram) end
         if pal  then wr(base .. ".pal.bin",  pal)  end

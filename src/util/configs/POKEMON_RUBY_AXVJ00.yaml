@@ -1239,3 +1239,52 @@ gdb:
   cfg:
     n: 300
   default: false
+- name: VblankMap
+  address: '0x080003C8'
+  description: 'VBlank 中断入口（显示上帧画面时）：A/B 条 map 行（0x0600FC80）+ tile 0x280 区（0x06005000）'
+  cfg:
+    n: 400
+  default: false
+- name: ChsPrint
+  address: '0x080032F8'
+  description: 'PrintNextChar 入口：记录所有 F7 中文字符打印（判定是否走文本引擎）'
+  cfg:
+    n: 4000
+  default: false
+- name: VramSnap
+  address: '0x08000308'
+  description: 'VBlank 尾部：每 N 帧保存 tile0x000 段(8KB)+BG0 map(4KB)'
+  cfg:
+    n: 4000
+    every: 10
+  default: false
+- name: NavMenuText
+  address: '0x0806F16C'
+  description: 'Menu_PrintText：记录 top>=15 的底部区域打印（A/B 提示原文）'
+  cfg:
+    n: 300
+  default: false
+- name: IntrCallbacks
+  address: '0x080003B0'
+  description: 'VBlank 中断处理：读 0x030016E0/0x030016E4 回调指针'
+  cfg:
+    n: 20
+  default: false
+- name: PokeNavTitleSprite
+  address: '0x080EF43C'
+  description: 'PokeNav 标题 sprite 路径入口 r0=str（训练家之眼/纪念奖章？）'
+  cfg:
+    n: 64
+  default: false
+- name: PokeNavTitleDma
+  address: '0x080EF558'
+  description: 'PokeNav 标题 DMA 路径入口 r0=str'
+  cfg:
+    n: 64
+  default: false
+- name: RibbonIcon
+  address: '0x080EC628'
+  description: 'DrawMonRibbonIcons tile 计算：r8=奖章表 r1=index*4'
+  cfg:
+    n: 200
+  default: false

@@ -17,7 +17,8 @@
     "bug37_stone_party.sav": "2026-12-07 用户补档：SHA d6ddd96c…（MauvilleCity 22:6），含雷之石。",
     "bug38_bag_scroll.sav": "2026-12-07 用户补档：SHA d6ddd96c…（与 bug37 同源）。",
     "nav_strips": "2026-12-08 新增场景：野外 Route118 68:7 直接开 START 菜单进ポケナビ，复用 Route118_68-7.sav；用于 0x083B9434 五条 OBJ 条带对照。",
-    "nav_full": "2026-12-08 用户指定 RoCs-PC 收集包 Ruby 完美存档（tools/RoCs-PC/05 - Gen III - RSE Collection/Save Data/Pokemon Ruby.sav，SHA 962b6cef…）复制为 nav_full.sav；用于领航员全部操作场景。"
+    "nav_full": "2026-12-08 用户指定 RoCs-PC 收集包 Ruby 完美存档（tools/RoCs-PC/05 - Gen III - RSE Collection/Save Data/Pokemon Ruby.sav，SHA 962b6cef…）复制为 nav_full.sav；用于领航员全部操作场景。",
+    "_probe_nav_map_safari": "2026-12-08 新增场景：领航员地图放大视图，从水静市逐格移动到 121 号道路/Safari Zone，验收地标名「狩猎地带入口」；复用 nav_full.sav。"
   },
   "scenes": {
     "selfcheck": "selfcheck.sav",
@@ -297,7 +298,8 @@
     "_probe_bug44_map": "_probe_bug44_user.sav",
     "_probe_bug44_summary": "_probe_bug44_user.sav",
     "contest_status_roundtrip": "contest_status_roundtrip.sav",
-    "summary_type_icons": "summary_type_icons.sav"
+    "summary_type_icons": "summary_type_icons.sav",
+    "_probe_nav_map_safari": "nav_full.sav"
   },
   "mauville_city_boy": "mauville_city_boy.sav",
   "mauville_maniac": "mauville_maniac.sav"

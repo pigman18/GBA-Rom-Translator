@@ -12934,7 +12934,7 @@
   {
     "status": 200,
     "original": "おふれのせきしつ",
-    "translated": "神和之洞窟"
+    "translated": "告示石室"
   },
   {
     "status": 200,
@@ -13829,6 +13829,11 @@
   },
   {
     "status": 200,
+    "original": "かいてんどうくつ",
+    "translated": "戏法屋"
+  },
+  {
+    "status": 200,
     "original": "かいでんのタネ",
     "translated": "精通种子"
   },
@@ -14319,7 +14324,7 @@
   {
     "status": 200,
     "original": "かせきマニアのいえ",
-    "translated": "化石爱好者的家"
+    "translated": "化石迷之家"
   },
   {
     "status": 200,
@@ -19244,7 +19249,7 @@
   {
     "status": 200,
     "original": "こじまのよこあな",
-    "translated": "小岛的横穴"
+    "translated": "小岛横穴"
   },
   {
     "status": 200,
@@ -19264,7 +19269,7 @@
   {
     "status": 200,
     "original": "こだいづか",
-    "translated": "古代冢"
+    "translated": "古代坟墓"
   },
   {
     "status": 200,
@@ -33820,7 +33825,7 @@
   {
     "status": 200,
     "original": "ひでりのいわと",
-    "translated": "晴天岩窟"
+    "translated": "干燥岩洞"
   },
   {
     "status": 200,
@@ -57659,7 +57664,7 @@
   {
     "status": 200,
     "original": "ハンターのこや",
-    "translated": "猎人小屋"
+    "translated": "猎人之家"
   },
   {
     "status": 200,
@@ -64400,7 +64405,7 @@
   {
     "status": 200,
     "original": "マユミのいえ",
-    "translated": "真弓的家"
+    "translated": "玛由美的家"
   },
   {
     "status": 200,

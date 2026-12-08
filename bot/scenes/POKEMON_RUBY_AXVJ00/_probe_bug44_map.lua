@@ -3,7 +3,7 @@
 --   信息页 → probe 页号/BG1 map；切到对战技能页 → 再 probe。
 --   extend_moves_box_bg1 是否执行，看 row13 col0/col1 是否变成
 --   col0=edge, col1=inner（幂等标记：原来 col1==0x302E）。
---   用法：--save _probe_bug44_user.sav
+--   用法：--save probe_bug44_user.sav
 -- ============================================================================
 local L = dofile((os.getenv("BOT_ROOT") or "."):gsub("\\", "/"):gsub("/+$", "")
                  .. "/scenes/" .. os.getenv("BOT_GAME_ID") .. "/_lib.lua")

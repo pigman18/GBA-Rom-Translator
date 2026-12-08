@@ -2020,7 +2020,7 @@ origin 同页可停留查看。
 
 ### 复现
 
-- 场景：`_probe_bug44_contest`（默认 `_probe_bug44_user.sav` 替补存档；
+- 场景：`_probe_bug44_contest`（默认 `probe_bug44_user.sav` 替补存档；
   Route118）。产物 `5d1c484A…`。
 - 修复前 run：`_probe_bug44_contest/20261207T125844_141317`（详情帧 093
   有黑条）；修复后 run：`.../20261207T134454_830204`。

@@ -69,6 +69,24 @@ for i = 1, 3 do
     api.tap("LEFT", 4, 20)
     api.shot(string.format("cond_left%d", i))
 end
+-- 状态 → 队伍宝可梦详情（左侧「てもちポケモン」标签）
+api.tap("A", 4, 90)
+api.burst("cond_team_enter_f", 16, 8)
+api.shot("cond_team")
+api.wait(40)
+api.shot("cond_team_settle")
+api.tap("B", 4, 45)
+api.shot("cond_team_back")
+-- 状态 → 查找（右侧条件列表）
+api.tap("DOWN", 4, 20)
+api.shot("cond_on_search")
+api.tap("A", 4, 90)
+api.burst("cond_search_f", 16, 8)
+api.shot("cond_search")
+api.wait(40)
+api.shot("cond_search_settle")
+api.tap("B", 4, 45)
+api.shot("cond_search_back")
 api.tap("B", 4, 45)
 api.shot("cond_back")
 

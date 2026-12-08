@@ -77,3 +77,14 @@
     ldr r3, =(PokeNav_SearchDetailLine_Hook | 1)
     bx r3
 .pool
+
+; --- [P47] 查找列表行：中文名补到原固定列 ---
+; 列表行函数 0x080EBCB4 在 Menu_PrintText 前（0x080EBCEE）接管。
+; r5 = 行缓冲；中文 F7 名补到 48px（3 字补 12px 空白字模，4 字不补），
+; 跳过原 1 字节分隔，再接 FC05 性别/等级尾巴。日文/非 F7 名原样放行。
+.org PokeNav_SearchListRowText
+    bl PokeNav_SearchListRowText_Stub
+.org PokeNav_SearchListRowText_Stub
+    ldr r3, =(PokeNav_SearchListRowText_Hook | 1)
+    bx r3
+.pool

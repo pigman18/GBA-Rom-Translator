@@ -216,6 +216,14 @@ echo === Assembling pokenav\PokeNav_SearchDetailLine_entry.s ===
 %CC% %ASFLAGS% %POKENAV%\PokeNav_SearchDetailLine_entry.s -o %BUILD%\PokeNav_SearchDetailLine_entry.o
 if errorlevel 1 exit /b 1
 
+echo === Compiling pokenav\PokeNav_SearchListRowText_hook.c ===
+%CC% %CFLAGS% %POKENAV%\PokeNav_SearchListRowText_hook.c -o %BUILD%\PokeNav_SearchListRowText_hook.o
+if errorlevel 1 exit /b 1
+
+echo === Assembling pokenav\PokeNav_SearchListRowText_entry.s ===
+%CC% %ASFLAGS% %POKENAV%\PokeNav_SearchListRowText_entry.s -o %BUILD%\PokeNav_SearchListRowText_entry.o
+if errorlevel 1 exit /b 1
+
 echo === Assembling box\BoxPanel_Name_entry.s ===
 %CC% %ASFLAGS% %SRC_ROOT%\box\BoxPanel_Name_entry.s -o %BUILD%\BoxPanel_Name_entry.o
 if errorlevel 1 exit /b 1
@@ -267,6 +275,8 @@ echo === Linking game.elf ===
   %BUILD%/PokeNav_SearchName_hook.o ^
   %BUILD%/PokeNav_SearchName_entry.o ^
   %BUILD%/PokeNav_SearchDetailLine_entry.o ^
+  %BUILD%/PokeNav_SearchListRowText_hook.o ^
+  %BUILD%/PokeNav_SearchListRowText_entry.o ^
   %BUILD%/BoxPanel_Name_entry.o ^
   %BUILD%/BoxPanel_Name_hook.o
 if errorlevel 1 exit /b 1
@@ -280,7 +290,7 @@ rem Stream emit: no copy-vars, no silent fallback. Missing symbol -> no line ->
 rem armips errors at use site (loud failure beats jumping to 0x08800000).
 > %OUT%\game_syms.asm (
     echo ; Auto-generated from out/game.map - do not edit
-    for %%S in (CreateMonName_Hook MonName_HealthboxCopy GetMonNickname_Hook MonName_ForDisplay MonName_ReverseLookupJp PlaceholderString_Hook MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook SummaryPanel_ExtendBg3 SummaryTask_After SummaryPage_After DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook PokeNav_SearchName_Hook PokeNav_SearchDetailLine_Hook NickSlot_Hook MonName_HealthboxCopy_Hook MonName_HealthboxCopy_SkipTiler_Hook MonName_HealthboxCopy_CopyCells_Hook MonName_HealthboxCopy_CopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook DrawMonDescriptorStatus_Hook PocketName_StaticHook PocketName_SlideHook PocketName_AfterRedraw_C PartyName_LookupJp PartyName_AdjustX BoxPanel_Name_Entry BoxPanel_Row4_Buf) do (
+    for %%S in (CreateMonName_Hook MonName_HealthboxCopy GetMonNickname_Hook MonName_ForDisplay MonName_ReverseLookupJp PlaceholderString_Hook MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook SummaryPanel_ExtendBg3 SummaryTask_After SummaryPage_After DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook PokeNav_SearchName_Hook PokeNav_SearchDetailLine_Hook PokeNav_SearchListRowText_Hook NickSlot_Hook MonName_HealthboxCopy_Hook MonName_HealthboxCopy_SkipTiler_Hook MonName_HealthboxCopy_CopyCells_Hook MonName_HealthboxCopy_CopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook DrawMonDescriptorStatus_Hook PocketName_StaticHook PocketName_SlideHook PocketName_AfterRedraw_C PartyName_LookupJp PartyName_AdjustX BoxPanel_Name_Entry BoxPanel_Row4_Buf) do (
         for /f "tokens=1" %%a in ('findstr /R "%%S$" %OUT%\game.map') do @echo %%S equ %%a
     )
 )

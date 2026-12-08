@@ -91,6 +91,9 @@ PokeNav_SearchName                     equ 0x080EF696
 PokeNav_SearchName_Stub                equ 0x081B50A0
 PokeNav_SearchDetailLine               equ 0x080EB488
 PokeNav_SearchDetailLine_Stub          equ 0x081B5054
+; 列表行打印 0x080EBCB4 内、Menu_PrintText 之前（adds r0,r5 / movs r1,#13）
+PokeNav_SearchListRowText              equ 0x080EBCEE
+PokeNav_SearchListRowText_Stub         equ 0x081B50B0
 
 ; --- 背包列表（地址备查；P37/P38 已撤，改 PrintNextChar 网格，见 BAG_LIST_TILE_COLLISION.md）---
 Bag_RedrawPocket                      equ 0x080A0BF4  ; 口袋总绘跳转 items/key/TM/berry

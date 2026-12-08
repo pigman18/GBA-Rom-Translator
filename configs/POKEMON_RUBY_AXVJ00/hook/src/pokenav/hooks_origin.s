@@ -54,3 +54,26 @@
     nop
     nop
 ; 详情行距：0x080EC060 为 line*2(=16px)。GDB 证实 12px 奇数行 phase=4 叠墨；Middle 同；保持 16px。
+
+; --- [P45] 查找列表/详情第一行名字：sub_80F6514 中文化 ---
+; 原版 @0x080EF696：lsls r0,r0,#0x10 / lsrs r6,r0,#0x10（species → r6）
+; entry.s 重放两条指令，再以 dest(sb)/species(r6) 调 C，回 0x080EF69A。
+; 跳板 0x081B50A0 是 NickCopy_Tramp(0x081B50A8) 前的 8B 空洞。
+.org PokeNav_SearchName
+    bl PokeNav_SearchName_Stub
+.org PokeNav_SearchName_Stub
+    ldr r3, =(PokeNav_SearchName_Hook | 1)
+    bx r3
+.pool
+
+; --- [P46] 查找详情第二行：盒子名 → 中文种族名 ---
+; 原版 @0x080EB488：bl Menu_PrintText(unk88E9[index], 13, 3)
+; entry.s 用 r4=index 取 unkD1D6[index] 的 species，查中文名后自己调用
+; Menu_PrintText；species 无效时回落原 unk88E9 缓冲。只替换打印源。
+; 跳板 0x081B5054 是 0x081B504C trampoline(8B) 与 0x081B5060 之间的空洞。
+.org PokeNav_SearchDetailLine
+    bl PokeNav_SearchDetailLine_Stub
+.org PokeNav_SearchDetailLine_Stub
+    ldr r3, =(PokeNav_SearchDetailLine_Hook | 1)
+    bx r3
+.pool

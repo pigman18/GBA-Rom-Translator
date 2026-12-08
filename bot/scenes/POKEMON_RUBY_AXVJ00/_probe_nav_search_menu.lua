@@ -1,6 +1,6 @@
 -- ============================================================================
 -- _probe_nav_search_menu.lua — 状态→查找→帅气→列表→详情→确认面板
--- 存档：_probe_nav_search_menu.sav = 主存档副本（SHA 566fa985…）。
+-- 存档：probe_nav_search_menu.sav = 主存档副本（SHA 566fa985…）。
 -- 用户 2026-12-08 指出的界面：列表名字后的 8px 性别/等级与 12px 中文名布局；
 -- 详情页按 A 打开确认面板。
 -- ============================================================================
@@ -27,12 +27,15 @@ api.burst("search_list_enter_f", 16, 8)
 api.wait(40)
 api.shot("search_list")
 
--- 列表滚动：下 10 格 + 上 10 格，逐格截图；主存档列表含妙蛙/小火龙/杰尼龟系。
-for i = 1, 10 do
+-- 列表滚动：下 30 格 + 上 30 格，逐格截图。
+-- 主存档列表含妙蛙/小火龙/杰尼龟/水箭龟/绿毛虫/铁甲蛹；BUG-49 复现段在
+-- 水箭龟 → 绿毛虫附近（继续下移时名字乱码）。
+for i = 1, 30 do
     api.tap("DOWN", 4, 20)
     api.shot(string.format("search_down%02d", i))
 end
-for i = 1, 10 do
+api.shot("search_list_bottom")
+for i = 1, 30 do
     api.tap("UP", 4, 20)
     api.shot(string.format("search_up%02d", i))
 end

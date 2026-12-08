@@ -56,6 +56,7 @@
 .include "./patches/bag_pocket_names.asm"
 .include "./patches/nav_title.asm"
 .include "./patches/nav_ab_maps.asm"
+.include "./patches/nav_ribbon_desc_buf.asm"
 .include "./patches/bg3_radar.asm"
 
 ; ---- C 文本引擎（jp2chs 全面接管）/ 字库 / slot 表 ----

@@ -95,11 +95,6 @@
   },
   {
     "status": 200,
-    "original": " こうげき！",
-    "translated": ""
-  },
-  {
-    "status": 200,
     "original": " すべてのポケモンを くわしく しらべます ",
     "translated": " 详细调查所有的宝可梦"
   },
@@ -21608,11 +21603,6 @@
   },
   {
     "status": 200,
-    "original": "した！",
-    "translated": "抓住了!"
-  },
-  {
-    "status": 200,
     "original": "しちせいだっこんたい",
     "translated": "七星夺魂腿"
   },
@@ -42291,11 +42281,6 @@
     "status": 200,
     "original": "を こうかんしますか？",
     "translated": "要交换吗?"
-  },
-  {
-    "status": 200,
-    "original": "を した！",
-    "translated": "做了!"
   },
   {
     "status": 200,

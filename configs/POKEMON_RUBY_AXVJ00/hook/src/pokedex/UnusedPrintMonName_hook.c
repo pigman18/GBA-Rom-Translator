@@ -7,7 +7,7 @@
  * 再按占位总宽（76px）右对齐。
  *
  * 前导留白：空墨槽 247 = F7 00 01 F7（lead=1→adjust 0；禁止 hi=0，
- * GRID_LEAD_ADJUST(0) 会下溢）。走 grid_draw_chs→grid_load 铺背景。
+ * GRID_LEAD_ADJUST(0) 会下溢）。走 CHS 绘制路径的像素载入铺背景。
  * 不用 PCS 0x00（只推进不重绘；改全局 0x00 擦除会削列表共享列）。
  */
 #include "game.h"

@@ -28,6 +28,9 @@ You are a helpful software engineer assistant. We need to follow this style for 
 - 显示问题先问「日文同位置为什么正常」；优先游戏侧 `if 中文 then else`，不在
   `PrintNextChar` 里加场景分支/清屏/补背景。完整判据、反面教材与检查清单见
   `docs/通用/12-固定思维案例.md`。
+- **架构门禁**：所有 BUG 修复必须修根本原因，禁止上层补偿（额外清屏/重复绘制/
+  第二套流程）。改代码前必须回答 7 个架构问题，改完必须过 6 项验收。
+  完整规范与落地检查表见 `docs/通用/13-AI编程架构门禁规范.md`。
 
 ## 提交与文档纪律（2026-12-08 用户明确，优先级最高）
 

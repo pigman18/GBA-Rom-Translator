@@ -57,7 +57,7 @@
 // <<<GEN_ADDR_END>>>
 /*
  * 现行唯一中文编码：内联 `F7 00 hi lo`（4 字节/字），解析见
- * PrintNextChar_hook.c 的 PrintNextChar_Hook / GetStringWidth。
+ * PrintNextChar_hook.c 的 PrintNextChar_Hook / text_draw.c 的 GetStringWidth。
  * 0x08810000 / 0x08820000 两段已归还为空闲（产物里是 FF 填充），
  * 需要新的固定 VMA 数据区时可用。
  */
@@ -440,7 +440,7 @@ static inline void CopyGlyph1bppTo4bpp_Origin(
  * （四舍五入，残差 ≤4px），0=维持原生位置。只读缓冲区，不改写。
  * ROM 补丁严禁占 r0（native mov r0,sp 的缓冲区指针必须原样进 C）。 */
 uint32_t MapNamePopup_CalcLeftPx(const uint8_t *buf);
-/* 文本流像素宽度（实现在 PrintNextChar_hook.c，纯工具无 hook）：遍历到
+/* 文本流像素宽度（实现在 text_draw.c，纯工具无 hook）：遍历到
  * 0xFF 或 max_bytes；`F7 00 hi lo` 汉字 12px、其余字面量/空白 8px、
  * FA~FE 控制码 0px。供地名弹窗等需要真实渲染宽度的场景复用。 */
 uint32_t GetStringWidth(const uint8_t *buf, uint32_t max_bytes);

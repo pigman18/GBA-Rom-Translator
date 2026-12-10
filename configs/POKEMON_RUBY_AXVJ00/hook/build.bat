@@ -33,6 +33,26 @@ echo === Compiling PrintNextChar_hook.c (JP takeover engine) ===
 %CC% %CFLAGS% %SRC_ROOT%\text\PrintNextChar_hook.c -o %BUILD%\PrintNextChar_hook.o
 if errorlevel 1 exit /b 1
 
+echo === Compiling text\text_tile.c (tile placement + conflict avoidance) ===
+%CC% %CFLAGS% %SRC_ROOT%\text\text_tile.c -o %BUILD%\text_tile.o
+if errorlevel 1 exit /b 1
+
+echo === Compiling text\text_control.c (FC/FA-FF control state machine) ===
+%CC% %CFLAGS% %SRC_ROOT%\text\text_control.c -o %BUILD%\text_control.o
+if errorlevel 1 exit /b 1
+
+echo === Compiling text\text_draw.c (4bpp compose + tile placement + draw entry) ===
+%CC% %CFLAGS% %SRC_ROOT%\text\text_draw.c -o %BUILD%\text_draw.o
+if errorlevel 1 exit /b 1
+
+echo === Compiling text\TextSource_hook.c (preset name pointer remap) ===
+%CC% %CFLAGS% %SRC_ROOT%\text\TextSource_hook.c -o %BUILD%\TextSource_hook.o
+if errorlevel 1 exit /b 1
+
+echo === Assembling text\TextSource_entry.s ===
+%CC% %ASFLAGS% %SRC_ROOT%\text\TextSource_entry.s -o %BUILD%\TextSource_entry.o
+if errorlevel 1 exit /b 1
+
 echo === Compiling common\MonName.c (unified species-name display) ===
 %CC% %CFLAGS% %SRC_ROOT%\common\MonName.c -o %BUILD%\MonName.o
 if errorlevel 1 exit /b 1
@@ -40,7 +60,6 @@ if errorlevel 1 exit /b 1
 echo === Compiling common\TrainerName.c (unified preset-name display) ===
 %CC% %CFLAGS% %SRC_ROOT%\common\TrainerName.c -o %BUILD%\TrainerName.o
 if errorlevel 1 exit /b 1
-
 
 rem 2026-11-11: paging scheme (page table / PHYS pool / column pool) retired entirely.
 rem Runtime logic all lives in PrintNextChar_hook.c + include/text_grid.h:
@@ -238,6 +257,10 @@ echo === Linking game.elf ===
 %CC% %LDFLAGS% -o %OUT%/game.elf ^
   %BUILD%/text_entry.o ^
   %BUILD%/PrintNextChar_hook.o ^
+  %BUILD%/text_tile.o ^
+  %BUILD%/text_control.o ^
+  %BUILD%/text_draw.o ^
+  %BUILD%/TextSource_entry.o %BUILD%/TextSource_hook.o ^
   %BUILD%/MonName.o ^
   %BUILD%/TrainerName.o ^
   %BUILD%/MapNamePopup_entry.o ^
@@ -290,7 +313,7 @@ rem Stream emit: no copy-vars, no silent fallback. Missing symbol -> no line ->
 rem armips errors at use site (loud failure beats jumping to 0x08800000).
 > %OUT%\game_syms.asm (
     echo ; Auto-generated from out/game.map - do not edit
-    for %%S in (CreateMonName_Hook MonName_HealthboxCopy GetMonNickname_Hook MonName_ForDisplay MonName_ReverseLookupJp PlaceholderString_Hook MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook SummaryPanel_ExtendBg3 SummaryTask_After SummaryPage_After DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook PokeNav_SearchName_Hook PokeNav_SearchDetailLine_Hook PokeNav_SearchListRowText_Hook NickSlot_Hook MonName_HealthboxCopy_Hook MonName_HealthboxCopy_SkipTiler_Hook MonName_HealthboxCopy_CopyCells_Hook MonName_HealthboxCopy_CopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook DrawMonDescriptorStatus_Hook PocketName_StaticHook PocketName_SlideHook PocketName_AfterRedraw_C PartyName_LookupJp PartyName_AdjustX BoxPanel_Name_Entry BoxPanel_Row4_Buf) do (
+    for %%S in (CreateMonName_Hook TextTile_Register MonName_HealthboxCopy GetMonNickname_Hook MonName_ForDisplay MonName_ReverseLookupJp PlaceholderString_Hook TextSource_MenuPrintText_Entry MapName_DisplayCellLength UnusedPrintMonName_Hook UnusedPrintDecimalNum_Hook SummaryScreen_PrintTrainerMemo_Hook SummaryScreen_NameLayoutTiles_Hook SummaryPanel_ExtendBg3 SummaryTask_After SummaryPage_After DrawOptionMenuChoice_Hook PokeNav_PrintMenuTip_Hook PokeNav_TrainerEye_FormatListLine_Hook PokeNav_TrainerEye_DetailEnter_Hook PokeNav_TrainerEye_PrintTitle_Hook PokeNav_TrainerEye_PrintTitleSprite_Hook PokeNav_TrainerEye_TitleBlit_Hook PokeNav_TrainerEye_SkipListRow_Hook PokeNav_TrainerEye_ListRedraw_Hook PokeNav_SearchName_Hook PokeNav_SearchDetailLine_Hook PokeNav_SearchListRowText_Hook NickSlot_Hook MonName_HealthboxCopy_Hook MonName_HealthboxCopy_SkipTiler_Hook MonName_HealthboxCopy_CopyCells_Hook MonName_HealthboxCopy_CopyCellsAlt_Hook NickCopy_Hook NickBattleMsg_Hook NickBuf7_Hook StrEndUnlim EggNameCopy PartyMenuDoPrint_Hook DrawMonDescriptorStatus_Hook PocketName_StaticHook PocketName_SlideHook PocketName_AfterRedraw_C PartyName_LookupJp PartyName_AdjustX BoxPanel_Name_Entry BoxPanel_Row4_Buf) do (
         for /f "tokens=1" %%a in ('findstr /R "%%S$" %OUT%\game.map') do @echo %%S equ %%a
     )
 )

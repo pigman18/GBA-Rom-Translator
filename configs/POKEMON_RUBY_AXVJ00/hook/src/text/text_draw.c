@@ -562,7 +562,7 @@ typedef struct {
 /* =====================================================================
  * §10 两个绘制核心（合成像素）+ 每个 textMode 的入口
  * ===================================================================== */
-/* 空格（PCS 0x00）推进：buffered 真刷空白字模，其余按 mode 推游标。 */
+/* 空格（PCS 0x00）：buffered(tm2) 真刷空白字模；tm1 按日版语义写空白表项。 */
 static void grid_space_tm2(TextPrinter *win)
 {
     uint32_t addr = win_u32(win, WIN_TILE_DATA);
@@ -583,8 +583,20 @@ static void grid_space_tm0(TextPrinter *win)
                 (uint16_t)(win_u16(win, WIN_TILE_OFFSET) + 2u));
 }
 
+/* tm1 空格 = 日版共有行为：pokeruby src/text.c PrintNextChar 只提前处理控制码，
+ * 空格 glyph 0 也走 sPrintGlyphFuncs[textMode]；textMode 1 的
+ * PrintGlyph_TextMode1 调 WriteGlyphTilemap_Font0_Font3(win, 0)，它
+ *   buffer[0] = tileDataStartOffset + 0 | palette;
+ *   buffer[32] = tileDataStartOffset + 1 | palette;
+ * 即写 TB/TB+1 空白表项（origin 实测 entry=0x2001），随后 cursorX += 8。
+ * 我们此前只推进游标不写，导致之前画在该格的旧字留下（两位数等级的第二位）。
+ * 这里照日版原样写，不加相位/视口判据；日版只有一个 if(buffer)，由
+ * UpdateTilemap 内部处理。 */
 static void grid_space_tm1(TextPrinter *win)
 {
+    uint16_t tb = win_u16(win, WIN_TILE_BASE);
+
+    UpdateTilemap_PreserveCursorX(win, tb, (uint16_t)(tb + 1u));
     win_set_u8(win, WIN_CURSOR_TILE_X,
                (uint8_t)(win_u8(win, WIN_CURSOR_TILE_X) + 1u));
 }

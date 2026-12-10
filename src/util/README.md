@@ -30,8 +30,9 @@ python tiles_patcher.py export <ROM> --all [-o 目录]
 | `--all` | 导出 `tiles.presets` 全部条目（与 `--preset` / address 互斥） |
 | `--config` | 游戏 yaml（默认 `configs/<rom_stem>.yaml`） |
 | `--format` | 数据格式: `1bpp`, `4bpp` (默认), `8bpp` |
-| `--sprite-size` | 单个 sprite 尺寸，如 `32x16` (默认 `8x8`) |
+| `--sprite-size` | 单个 sprite 尺寸，如 `32x16` (默认 `8x8`)。**默认值只在纯 8×8 tile 时正确**，OAM 精灵必须填真实尺寸 |
 | `--count` | sprite 数量 |
+| `--sprite-layout` | 混排尺寸：一个 tileset 被不同尺寸 sprite 共用时，用 JSON 列出各段（见下）。给出后优先于 `--sprite-size` / `--count` |
 | `--compression` | 压缩: `auto` (默认), `lz77`, `lz77_swap`, `none` |
 | `--palette` | 调色板 GBA 地址 |
 | `--bank-list` | 每个 sprite 使用的调色板 bank 索引 (逗号分隔, 如 `0,0,1,1,...`)。不指定时所有 sprite 用 bank0 |
@@ -74,6 +75,50 @@ python tiles_patcher.py export ROMS/POKEMON_RUBY_AXVJ00.gba 0x087EE9C8 \
 python tiles_patcher.py export ROMS/rom.gba 0x087EE9C8 \
   --format 4bpp --sprite-size 32x16 --count 23 -o my_output/
 ```
+
+### 导出粒度判定（重要）
+
+导出粒度必须等于**游戏真实渲染单位**，不能一律按 8×8 切：
+
+- **OAM 精灵**：真实尺寸由 OAM 的 `shape`（ATTR0 bit14-15）与 `size`（ATTR1 bit14-15）查表决定，
+  常见 32×16、64×32、32×32。按 8×8 导出会把一条文字条切成 4 块，无法编辑。
+- **判定方法**：解压 tileset → 在该帧 `vram.bin` 定位 → 找引用它的 OAM → 读 shape/size
+  得像素尺寸；tile 步进（相邻 sprite 的 tile 号差）可交叉验证。
+  工具见 [`scripts/tilemap/classify_tilesets.py`](../../scripts/tilemap/classify_tilesets.py)。
+- **BG cells**：被 BG map 引用的数据才是 BG 层，走 `compose`（`cells` / `bgmap` / `logo` / `banner`），
+  不要当 sprite 导。
+- 详细实测规格见 [`docs/POKEMON_RUBY_AXVJ00/77`](../../docs/POKEMON_RUBY_AXVJ00/77-tiles零散图判定与32x16重导出规格.md)、
+  [`78`](../../docs/POKEMON_RUBY_AXVJ00/78-tiles导出粒度与日版-CN复制流程.md)。
+
+### 混排尺寸：sprite_layout
+
+一个 tileset 被**不同尺寸**的 OAM sprite 共用时（如 48 tile = 64×32 + 32×32），
+单一 `sprite_size` 表达不了，用 `sprite_layout` 逐段描述：
+
+```yaml
+# configs/<gameId>.yaml 的 tiles.presets 里
+- id: main_menu_title
+  address: '0x083BA1A8'
+  format: 4bpp
+  compression: lz77_swap
+  palette: '0x083BA168'
+  sprite_layout:
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0}   # 64×32
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}   # 32×32
+```
+
+命令行等价写法：
+
+```bash
+python tiles_patcher.py export rom.gba 0x083BA1A8 \
+  --format 4bpp --compression lz77_swap --palette 0x083BA168 \
+  --sprite-layout '[{"tile_offset":0,"tile_w":8,"tile_h":4,"count":1,"bank":0},
+                    {"tile_offset":32,"tile_w":4,"tile_h":4,"count":1,"bank":0}]'
+```
+
+字段：`tile_offset`（起始 tile 号）、`tile_w`/`tile_h`（该段单 sprite 的 tile 宽高）、
+`count`（该段 sprite 数）、`bank`（该段用的调色板 bank）。导出与导入都按段处理，
+导入时每段用自己的尺寸与 bank 编码回原 tileset。
 
 **输出文件:**
 

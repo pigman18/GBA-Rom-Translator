@@ -909,6 +909,10 @@ def apply_tiles_preset_to_args(args, preset: dict) -> None:
     args.compose = preset.get("compose")
     args.sprite_size = preset.get("sprite_size", "8x8")
     args.count = int(preset.get("count", 1))
+    # 混排尺寸：一个 tileset 被多个不同尺寸的 OAM sprite 共用时，
+    # 用 sprite_layout 显式列出各段（tile_offset / tile_w / tile_h / count / bank）。
+    # 给出后优先于 sprite_size+count，导出/导入都按段处理。
+    args.sprite_layout = preset.get("sprite_layout")
     if preset.get("raw_size") is not None:
         args.raw_size = str(preset["raw_size"])
     else:
@@ -1311,6 +1315,15 @@ def probe_data(rom: bytes, search_data: bytes) -> list:
 def cmd_export(args):
     rom_path = Path(args.rom)
 
+    # --sprite-layout：命令行直接给 JSON（yaml preset 里是原生列表）
+    _sl = getattr(args, "sprite_layout", None)
+    if isinstance(_sl, str):
+        try:
+            args.sprite_layout = json.loads(_sl)
+        except json.JSONDecodeError as e:
+            print(f"错误: --sprite-layout 不是合法 JSON: {e}")
+            sys.exit(1)
+
     if getattr(args, "all", False):
         if args.preset or args.address:
             print("错误: --all 不能与 --preset / address 同时使用")
@@ -1610,42 +1623,74 @@ def _cmd_export_one(args):
         images = []
     else:
         # ── 标准 sprite 切分 ──
-        # ── 解析 sprite 参数 ──
-        sprite_w, sprite_h = [int(x) for x in args.sprite_size.split("x")]
-        tile_w, tile_h = sprite_w // 8, sprite_h // 8
-        count = int(args.count)
-        tiles_per_sprite = tile_w * tile_h
-
-        # ── 可选：按 sprite 指定调色板 bank ──
-        bank_list = None
-        if args.bank_list:
-            bank_list = [int(x) for x in args.bank_list.split(",")]
-            if len(bank_list) != count:
-                print(f"警告: --bank-list 长度 {len(bank_list)} != --count {count}")
-                bank_list = (bank_list + [0] * count)[:count]
-
-        # ── 切分 sprite 并保存 ──
-        if bank_list and palette_banks:
-            images = []
+        layout = getattr(args, "sprite_layout", None)
+        if layout:
+            # ── 混排尺寸：按段解码 ──
             tile_size = {1: 8, 4: 32, 8: 64}[bpp]
-            bytes_per_sprite = tiles_per_sprite * tile_size
-            for i in range(count):
-                bank = bank_list[i]
-                if bank >= len(palette_banks):
-                    print(f"警告: sprite {i} 指定 bank {bank} 超出可用 bank ({len(palette_banks)})，回退 bank0")
-                    bank = 0
-                slice_data = raw_data[i * bytes_per_sprite:(i + 1) * bytes_per_sprite]
-                img = decode_tiles(slice_data, bpp, tile_w, tile_h,
-                                   count=1, palette=palette_banks[bank])[0]
-                images.append(img)
+            images = []
+            seg_meta = []
+            for seg in layout:
+                tw = int(seg["tile_w"]); th = int(seg["tile_h"])
+                n = int(seg.get("count", 1))
+                off_tiles = int(seg.get("tile_offset", 0))
+                bank = int(seg.get("bank", 0))
+                pal = (palette_banks[bank]
+                       if palette_banks and bank < len(palette_banks)
+                       else palette_flat)
+                per = tw * th
+                for i in range(n):
+                    start = (off_tiles + i * per) * tile_size
+                    chunk = raw_data[start:start + per * tile_size]
+                    if len(chunk) < per * tile_size:
+                        break
+                    images.append(decode_tiles(chunk, bpp, tw, th,
+                                               count=1, palette=pal)[0])
+                    seg_meta.append({"tile_offset": off_tiles + i * per,
+                                     "tile_w": tw, "tile_h": th, "bank": bank})
+            for i, img in enumerate(images):
+                img.save(output_dir / f"{prefix}_{i:02d}.png")
+            count = len(images)
+            print(f"导出 {count} 个 sprite（{len(layout)} 段混排）→ {output_dir}")
+            sprite_w, sprite_h = images[0].width, images[0].height
+            tiles_per_sprite = 0
+            bank_list = None
         else:
-            images = decode_tiles(raw_data, bpp, tile_w, tile_h,
-                                  count=count, palette=palette_flat)
-        for i, img in enumerate(images):
-            png_path = output_dir / f"{prefix}_{i:02d}.png"
-            img.save(png_path)
+            # ── 解析 sprite 参数 ──
+            sprite_w, sprite_h = [int(x) for x in args.sprite_size.split("x")]
+            tile_w, tile_h = sprite_w // 8, sprite_h // 8
+            count = int(args.count)
+            tiles_per_sprite = tile_w * tile_h
 
-        print(f"导出 {count} 个 sprite → {output_dir}")
+            # ── 可选：按 sprite 指定调色板 bank ──
+            bank_list = None
+            if args.bank_list:
+                bank_list = [int(x) for x in args.bank_list.split(",")]
+                if len(bank_list) != count:
+                    print(f"警告: --bank-list 长度 {len(bank_list)} != --count {count}")
+                    bank_list = (bank_list + [0] * count)[:count]
+
+            # ── 切分 sprite 并保存 ──
+            if bank_list and palette_banks:
+                images = []
+                tile_size = {1: 8, 4: 32, 8: 64}[bpp]
+                bytes_per_sprite = tiles_per_sprite * tile_size
+                for i in range(count):
+                    bank = bank_list[i]
+                    if bank >= len(palette_banks):
+                        print(f"警告: sprite {i} 指定 bank {bank} 超出可用 bank ({len(palette_banks)})，回退 bank0")
+                        bank = 0
+                    slice_data = raw_data[i * bytes_per_sprite:(i + 1) * bytes_per_sprite]
+                    img = decode_tiles(slice_data, bpp, tile_w, tile_h,
+                                       count=1, palette=palette_banks[bank])[0]
+                    images.append(img)
+            else:
+                images = decode_tiles(raw_data, bpp, tile_w, tile_h,
+                                      count=count, palette=palette_flat)
+            for i, img in enumerate(images):
+                png_path = output_dir / f"{prefix}_{i:02d}.png"
+                img.save(png_path)
+
+            print(f"导出 {count} 个 sprite → {output_dir}")
 
     # ── 扫描指针源 ──
     pointer_sources = []
@@ -1708,6 +1753,8 @@ def _cmd_export_one(args):
     }
     if compose_info:
         meta["compose"] = compose_info
+    if getattr(args, "sprite_layout", None):
+        meta["sprite_layout"] = getattr(args, "sprite_layout")
 
     meta_path = meta_dir / f"{prefix}_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False))
@@ -2245,7 +2292,33 @@ def cmd_import(args):
                 sys.exit(1)
             print(f"compose 分解: {len(all_raw)} bytes")
         else:
-            for i in range(count):
+            layout = meta.get("sprite_layout")
+            if layout:
+                # ── 混排尺寸：按段编码，每段用各自的 tile_w/tile_h/bank ──
+                all_raw = bytearray()
+                idx = 0
+                for seg in layout:
+                    tw = int(seg["tile_w"]); th = int(seg["tile_h"])
+                    n = int(seg.get("count", 1))
+                    bank = int(seg.get("bank", 0))
+                    pal_slice = (palette_flat[bank * 16:(bank + 1) * 16]
+                                 if palette_flat and len(palette_flat) >= (bank + 1) * 16
+                                 else palette_flat or [])
+                    for _ in range(n):
+                        png_file = tiles_dir / f"{prefix}_{idx:02d}.png"
+                        if not png_file.exists():
+                            print(f"错误: 找不到 {png_file}")
+                            sys.exit(1)
+                        img = Image.open(png_file).convert("RGBA")
+                        if bpp == 8:
+                            all_raw.extend(encode_tiles_8bpp_from_raw(
+                                [img], tw, th, pal_slice))
+                        else:
+                            all_raw.extend(encode_tiles_4bpp_from_raw(
+                                [img], tw, th, pal_slice))
+                        idx += 1
+                print(f"混排导入 {idx} 个 sprite（{len(layout)} 段）")
+            for i in ([] if layout else range(count)):
                 # 优先读 .raw，没有则读 .png
                 raw_file = tiles_dir / f"{prefix}_{i:02d}.raw"
                 png_file = tiles_dir / f"{prefix}_{i:02d}.png"
@@ -2294,6 +2367,7 @@ def cmd_import(args):
         if not compose_meta and len(all_raw) < meta.get("raw_size", 1):
             print(f"错误: {prefix} 未读取到任何 sprite 数据 (期望 {meta['raw_size']} bytes, 实际 {len(all_raw)} bytes)。请重新 export 后重试。")
             sys.exit(1)
+
 
         print(f"读取 {count} 个 sprite，共 {len(all_raw)} bytes")
 
@@ -2657,11 +2731,24 @@ def main():
   python tiles_patcher.py export rom.gba --preset type_icons
   python tiles_patcher.py export rom.gba --all -o configs/POKEMON_RUBY_AXVJ00/tile
 
-  # 导入修改后的 sprite
+  # 混排尺寸（一个 tileset 被 64x32 + 32x32 两个 OAM sprite 共用）
+  python tiles_patcher.py export rom.gba 0x083BA1A8 \\
+    --format 4bpp --compression lz77_swap --palette 0x083BA168 \\
+    --sprite-layout '[{"tile_offset":0,"tile_w":8,"tile_h":4,"count":1,"bank":0},
+                      {"tile_offset":32,"tile_w":4,"tile_h":4,"count":1,"bank":0}]'
+
+  # 导入修改后的 sprite（PNG 尺寸/文件名按 meta 来，导入时自动按段编码）
   python tiles_patcher.py import rom.gba tiles/ -o output.gba
 
   # 用 hex 字符串搜索并自动检测参数
   python tiles_patcher.py probe rom.gba --hex "000000009099999989888888"
+
+导出粒度判定（重要）:
+  · OAM 精灵的真实单位由 OAM 的 shape/size 决定，不是 8x8。
+  · 判定方法：解压 tileset → 在该帧 vram.bin 定位 → 找引用它的 OAM →
+    shape/size 查表得像素尺寸，tile 步进可交叉验证。
+  · 被 BG map 引用的才是 BG cells，走 compose（cells/bgmap），不要当 sprite 导。
+  · 参考 scripts/tilemap/classify_tilesets.py 与 docs/POKEMON_RUBY_AXVJ00/77/78。
         """,
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2676,6 +2763,14 @@ def main():
     p_export.add_argument("--sprite-size", default="8x8",
                           help="单个 sprite 像素尺寸 (如 32x16)")
     p_export.add_argument("--count", type=int, default=1, help="sprite 数量")
+    p_export.add_argument(
+        "--sprite-layout",
+        default=None,
+        help=('混排尺寸：一个 tileset 被不同尺寸 sprite 共用时，用 JSON 列出各段，'
+              '如 \'[{"tile_offset":0,"tile_w":8,"tile_h":4,"count":1,"bank":0},'
+              '{"tile_offset":32,"tile_w":4,"tile_h":4,"count":1,"bank":0}]\'。'
+              '给出后优先于 --sprite-size/--count'),
+    )
     p_export.add_argument("--compression", default="auto",
                           choices=["none", "lz77", "lz77_swap", "auto"],
                           help="压缩格式 (默认: auto)")

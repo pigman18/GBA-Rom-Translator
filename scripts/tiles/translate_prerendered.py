@@ -208,7 +208,11 @@ def draw_zh(px, x: int, y: int, zh: str, max_w: int, glyph_h: int,
 def process_entry(entry: dict, cfg: dict, out_dir: Path) -> dict:
     tiles_dir = ROOT / cfg["tiles_dir"]
     png = tiles_dir / entry["png"]
-    img = Image.open(png).convert("RGB")
+    # 保留 alpha：OAM 精灵有透明区，直接 convert("RGB") 会把透明像素的
+    # RGB 残值（如 144,248,248 青）当实色留下，导出后整片变色。
+    img_rgba = Image.open(png).convert("RGBA")
+    alpha = img_rgba.split()[3]
+    img = img_rgba.convert("RGB")
     px = img.load()
     w, h = img.size
 
@@ -258,6 +262,7 @@ def process_entry(entry: dict, cfg: dict, out_dir: Path) -> dict:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{entry['id']}.png"
+    img.putalpha(alpha)
     img.save(out_path)
     report["out"] = str(out_path)
     return report

@@ -30,6 +30,118 @@ tiles:
     per_sprite_bank: true
     pointers:
     - '0x080ECDDC'
+  # ── 以下 9 个 preset：2026-12-10 实测，原为 8x8 散块，按 OAM 真实单位重配 ──
+  # 判定依据见 docs/POKEMON_RUBY_AXVJ00/77-tiles零散图判定与32x16重导出规格.md
+  - id: search_filter_strips
+    label: 状态→查找 筛选列表彩色条带
+    default: false
+    address: '0x083B9C3C'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x16
+    count: 24
+    palette: '0x083B9BFC'
+    # OAM pal=3 → ROM bank0（前 12），pal=7 → ROM bank1（后 12）
+    bank_list: 0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1
+    per_sprite_bank: true
+    pointers:
+    - '0x080ECE04'
+  - id: nav_sys_menu_strips
+    label: ポケナビ系统菜单条带
+    default: false
+    address: '0x083B9920'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x16
+    count: 12
+    palette: '0x083B9900'
+    bank_list: 0,0,0,0,0,0,0,0,0,0,0,0
+    pointers:
+    - '0x080ECDEC'
+  - id: nav_pokemon_search_title
+    label: ポケモンサーチ/てもちポケモン等标题条
+    default: false
+    address: '0x083BA91C'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x16
+    count: 8
+    palette: '0x083BA168'
+    bank_list: 0,0,0,0,0,0,0,0
+    pointers:
+    - '0x080EDA10'
+  - id: search_result_labels
+    label: 查找结果页 かしこさ/たくましさ/かっこよさ 标签
+    default: false
+    address: '0x083BAC04'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x16
+    count: 6
+    palette: '0x083BA188'
+    bank_list: 0,0,0,0,0,0
+    pointers:
+    - '0x080EDA28'
+  - id: main_menu_title
+    label: 主菜单标题「菜单」（64x32 + 32x32）
+    default: false
+    address: '0x083BA1A8'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x083BA168'
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    pointers:
+    - '0x080ED9B0'
+  - id: cond_title
+    label: 状态子界面标题（64x32 + 32x32）
+    default: false
+    address: '0x083BA2DC'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x083BA168'
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    pointers:
+    - '0x080ED9C8'
+  - id: ribbon_title
+    label: 纪念奖章标题（64x32 + 32x32）
+    default: false
+    address: '0x083BA408'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x083BA168'
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    pointers:
+    - '0x080ED9E0'
+  - id: trainer_eye_title
+    label: 训练家之眼子界面标题（64x32 + 32x32）
+    default: false
+    address: '0x083BA578'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x083BA188'
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    pointers:
+    - '0x080EDA44'
+  - id: map_top_labels
+    label: 地图顶部标签条（3 × 64x32）
+    default: false
+    address: '0x083BA6A8'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 64x32
+    count: 3
+    palette: '0x083BA168'
+    bank_list: 0,0,0
+    pointers:
+    - '0x080ED9F8'
   - id: global_ime_keyboard_filter
     type: ime_keyboard_filter
     value: true

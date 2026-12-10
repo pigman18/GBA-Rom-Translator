@@ -1,0 +1,67 @@
+{
+  "name": "0x087EF5CC",
+  "rom_address": "0x087EF5CC",
+  "format": "4bpp",
+  "compression": "lz77_swap",
+  "raw_size": 896,
+  "sprite_size_px": [
+    32,
+    8
+  ],
+  "sprite_count": 7,
+  "tile_size_px": [
+    8,
+    8
+  ],
+  "tiles_per_sprite": 4,
+  "tile_order": "row_major",
+  "palette": {
+    "rom_address": "0x087EF7F4",
+    "format": "gbapal555",
+    "bank_count": 1,
+    "palette_size": 96,
+    "colors_per_bank": 16
+  },
+  "palette_bank_per_sprite": null,
+  "use_per_sprite_bank": false,
+  "pointer_sources": [
+    {
+      "address": "0x0806A9F8",
+      "label": ""
+    },
+    {
+      "address": "0x083975B8",
+      "label": ""
+    }
+  ],
+  "sprites": [
+    {
+      "index": 0,
+      "file": "0x087EF5CC_00.png"
+    },
+    {
+      "index": 1,
+      "file": "0x087EF5CC_01.png"
+    },
+    {
+      "index": 2,
+      "file": "0x087EF5CC_02.png"
+    },
+    {
+      "index": 3,
+      "file": "0x087EF5CC_03.png"
+    },
+    {
+      "index": 4,
+      "file": "0x087EF5CC_04.png"
+    },
+    {
+      "index": 5,
+      "file": "0x087EF5CC_05.png"
+    },
+    {
+      "index": 6,
+      "file": "0x087EF5CC_06.png"
+    }
+  ]
+}

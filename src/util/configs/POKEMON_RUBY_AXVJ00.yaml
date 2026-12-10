@@ -145,6 +145,31 @@ tiles:
     bank_list: 0,0,0
     pointers:
     - '0x080ED9F8'
+  # ── 状态图标（2026-12-10 实测）──
+  # 队伍菜单/摘要页共用 7 帧（32x8）：中毒/麻痹/睡眠/冰冻/灼伤/病毒/昏厥。
+  # 队伍菜单用 BG tilemap（tile 0x18C+4*status），摘要页用单个 32x8 OAM。
+  - id: status_icons
+    label: 状态图标（7 帧：中毒/麻痹/睡眠/冰冻/灼伤/病毒/昏厥）
+    default: false
+    address: '0x087EF5CC'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x8
+    count: 7
+    palette: '0x087EF7F4'
+  # 战斗血条 5 帧（24x8，未压缩，连续 480B）：中毒/麻痹/睡眠/冰冻/灼伤。
+  # 游戏运行时用动态双色调色板填充，这里的 palette 只用于导出/导入的颜色映射；
+  # 用状态图标调色板（JP/CN 逐字节相同）保证 CN 图能编码回相同索引。
+  - id: battle_status_icons
+    label: 战斗血条状态图标（5 帧）
+    default: false
+    address: '0x0868EE80'
+    format: 4bpp
+    compression: none
+    raw_size: 480
+    sprite_size: 24x8
+    count: 5
+    palette: '0x087EF7F4'
   - id: global_ime_keyboard_filter
     type: ime_keyboard_filter
     value: true
@@ -171,6 +196,24 @@ gdb:
   cfg:
     n: 32
   default: true
+- name: UpdTilemap
+  address: '0x080036DC'
+  description: '原版 UpdateTilemap 入口：r0=win r1/r2=tile 表项'
+  cfg:
+    n: 600
+  default: false
+- name: Tm1Addr
+  address: '0x08003B68'
+  description: '原版 PrintGlyph_TextMode1 计算出的 VRAM 地址（r0）'
+  cfg:
+    n: 400
+  default: false
+- name: TileDest
+  address: '0x088014DA'
+  description: 'text_draw tile 拷贝：r1=目标 VRAM, r4=tile 号'
+  cfg:
+    n: 400
+  default: false
 - name: Glyph3D
   address: '0x080032F8'
   description: 'glyph=0x3D 打印时的窗口参数'

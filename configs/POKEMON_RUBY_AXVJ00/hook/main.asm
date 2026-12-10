@@ -52,6 +52,7 @@
 .include "./patches/box_panel.asm"
 .include "./patches/battle_textbuff2_reloc.asm"
 .include "./patches/party_fieldmove_names.asm"
+.include "./patches/party_status_icons.asm"
 .include "./patches/bug36_learn_status.asm"
 .include "./patches/bag_pocket_names.asm"
 .include "./patches/nav_title.asm"

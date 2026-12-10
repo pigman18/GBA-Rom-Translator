@@ -9694,3 +9694,23 @@ tiles:
     count: 3
     palette: '0x08E88A68'
     bank_list: 0,0,0
+  # ── 状态图标（2026-12-10 实测，CN 已中文化）──
+  - id: status_icons
+    label: 状态图标（7 帧）
+    default: false
+    address: '0x08E72860'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x8
+    count: 7
+    palette: '0x08E72A50'
+  - id: battle_status_icons
+    label: 战斗血条状态图标（5 帧）
+    default: false
+    address: '0x08D1240C'
+    format: 4bpp
+    compression: none
+    raw_size: 480
+    sprite_size: 24x8
+    count: 5
+    palette: '0x08E72A50'

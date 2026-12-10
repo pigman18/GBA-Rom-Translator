@@ -5,10 +5,9 @@
  *   1) 纯函数落址  tile = TB + 2 + (row&7)*62 + 2*store_col
  *      store_col 只在「本列别的行已引用同一 tile」时翻 col^16 半区。
  *   2) 旧实现的三类实测检测（2026-11-13 / 2026-12-05 定案）：
- *      · grid_tiles_overlap_bgmap  — 字模 tile 不得落进任何启用 BG 的 map 区（BUG-32）
  *      · grid_tile_vram_blank      — VRAM 里已有内容 = 游戏预载图形，不得覆盖（麻痹椭圆）
  *      · grid_tile_is_other_col_natural — 不得抢其它 (band,col) 的本征槽（BUG-3/9/背包）
- *      以及 find_free / find_free_odd 两个迁址搜索。
+ *      以及 find_free 迁址搜索。
  *   3) 跨窗口占用：InitTextPrinter 入口登记活跃窗口（win/tileData/tilemap），
  *      Resolve 扫描「同 tileData」的所有窗口 tilemap，补上原实现只看本窗的盲区。
  *
@@ -225,44 +224,6 @@ static uint16_t grid_tile(TextPrinter *win, unsigned col)
 }
 
 /* =====================================================================
- * §4 BUG-32：字模 tile 不得落在任一启用 BG 的 tilemap 区
- * ===================================================================== */
-static uint32_t grid_bg_map_start(unsigned bg)
-{
-    uint16_t cnt = *(volatile uint16_t *)(uintptr_t)(0x04000008u + 2u * bg);
-
-    return 0x06000000u + (uint32_t)(((cnt >> 8) & 0x1Fu) * 0x800u);
-}
-
-static uint32_t grid_bg_map_bytes(unsigned bg)
-{
-    uint16_t cnt = *(volatile uint16_t *)(uintptr_t)(0x04000008u + 2u * bg);
-    unsigned sz = (cnt >> 14) & 3u;
-
-    return (sz == 0u) ? 0x800u : ((sz == 3u) ? 0x2000u : 0x1000u);
-}
-
-static int grid_tiles_overlap_bgmap(uint32_t base, unsigned n, unsigned ntiles)
-{
-    uint32_t a0 = base + 32u * n;
-    uint32_t a1 = a0 + 32u * ntiles;
-    uint16_t dispcnt = *(volatile uint16_t *)(uintptr_t)0x04000000u;
-    unsigned bg;
-
-    for (bg = 0u; bg < 4u; ++bg) {
-        uint32_t m0, m1;
-
-        if (!(dispcnt & (uint16_t)(1u << (8u + bg))))
-            continue;
-        m0 = grid_bg_map_start(bg);
-        m1 = m0 + grid_bg_map_bytes(bg);
-        if (a0 < m1 && m0 < a1)
-            return 1;
-    }
-    return 0;
-}
-
-/* =====================================================================
  * §5 占用 / 判空 / 本格复用
  * ===================================================================== */
 /* 收集「本窗 + 所有同 tileData 注册窗」已占用的 tile（本窗排除本格自身）。
@@ -398,36 +359,11 @@ static uint16_t grid_tile_find_free(TextPrinter *win, unsigned col,
          n += 2u) {
         if (!grid_tile_free(used, n))
             continue;
-        if (grid_tiles_overlap_bgmap(base, n, 2u))
-            continue;
         if (grid_tile_is_other_col_natural(win, n, col))
             continue;
         if (grid_cell_points_to(win, col, n))
             return (uint16_t)n;
         if (grid_tile_vram_blank(base, n))
-            return (uint16_t)n;
-    }
-    return 0xFFFFu;
-}
-
-/* BUG-32 专用：本征 tile 落进 BG map 时，找一对奇偏移空 tile。
- * 公式区永远不用奇偏移对，所以它们不会抢任何 (band,col) 本征槽。 */
-static uint16_t grid_tile_find_free_odd(TextPrinter *win, unsigned col,
-                                        const uint32_t *used)
-{
-    uint32_t base = grid_tile_base(win);
-    unsigned n;
-
-    for (n = (unsigned)win_u16(win, WIN_TILE_BASE) + 3u;
-         n + 1u < GRID_TILE_LIMIT; n += 2u) {
-        if (!grid_tile_free(used, n))
-            continue;
-        if (grid_tiles_overlap_bgmap(base, n, 2u))
-            continue;
-        if (grid_cell_points_to(win, col, n))
-            return (uint16_t)n;
-        /* 奇偏移对跨两个原版字槽，两片都要空 */
-        if (grid_tile_vram_blank(base, n) && grid_tile_vram_blank(base, n + 1u))
             return (uint16_t)n;
     }
     return 0xFFFFu;
@@ -532,17 +468,6 @@ uint16_t TextTile_Resolve(TextPrinter *win, unsigned col, unsigned ncols)
         return t0;
 
     base = grid_tile_base(win);
-    /* BUG-32：本征 tile 落在启用 BG 的 map 区时先迁址。 */
-    if (grid_tiles_overlap_bgmap(base, t0, 2u)) {
-        (void)grid_tile_taken(win, col, t0, used);
-        alt = grid_tile_find_free(win, col, used);
-        if (alt != 0xFFFFu && !grid_tiles_overlap_bgmap(base, alt, 2u))
-            return alt;
-        alt = grid_tile_find_free_odd(win, col, used);
-        if (alt != 0xFFFFu)
-            return alt;
-        return t0;                       /* 无安全空位：维持现状 */
-    }
     if (grid_cell_points_to(win, col, t0))
         return t0;                       /* 本格自己的旧 tile，可重用 */
     if (!grid_tile_taken(win, col, t0, used) && grid_tile_vram_blank(base, t0))

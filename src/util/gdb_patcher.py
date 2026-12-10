@@ -1498,14 +1498,109 @@ def _on_party_win(gdb, regs, ctx, cfg):
     tm = raw[0x0A]
     tpl = int.from_bytes(raw[0x00:0x04], "little")
     tptr = int.from_bytes(raw[0x10:0x14], "little")
-    key = (win, font, tm, tpl)
+    tb = int.from_bytes(raw[0x16:0x18], "little")
+    curx = raw[0x1A]
+    cury = raw[0x1C]
+    key = (win, font, tm, tpl, tb)
     if not ctx._hit(key):
         return
     ctx.log("[PartyWin] win=0x%08X font=%d tm=%d tpl=0x%08X textptr=0x%08X"
-             % (win, font, tm, tpl, tptr))
+            " TB=0x%X curX=%d curY=%d"
+             % (win, font, tm, tpl, tptr, tb, curx, cury))
     if 0x08000000 <= tptr < 0x0A000000:
         seg = _read_mem(gdb, tptr, 16)
         ctx.log("[PartyWin]   text=%s" % seg.hex(" "))
+
+
+@handler("UpdTilemap")
+def _on_upd_tilemap(gdb, regs, ctx, cfg):
+    """0x080036DC: 原版 UpdateTilemap(win, tile1, tile2)。
+
+    记录原版实际写入的 map 表项与光标，用来对照我们渲染器的落址。
+    """
+    win = regs.get("r0", 0) & 0xFFFFFFFF
+    t1 = regs.get("r1", 0) & 0xFFFF
+    t2 = regs.get("r2", 0) & 0xFFFF
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    raw = _read_mem(gdb, win, 0x20)
+    if len(raw) < 0x20:
+        return
+    tpl = int.from_bytes(raw[0x00:0x04], "little")
+    tm = raw[0x0A]
+    font = raw[0x0B]
+    tb = int.from_bytes(raw[0x16:0x18], "little")
+    cx, ctx_, cy, cty = raw[0x1A], raw[0x1B], raw[0x1C], raw[0x1D]
+    key = (win, t1, t2, cx, ctx_, cy, cty)
+    if not ctx._hit(key):
+        return
+    ctx.log("[UpdTilemap] win=0x%08X tm=%d font=%d tpl=0x%08X TB=0x%X"
+            " curX=%d curTX=%d curY=%d curTY=%d tile1=0x%X tile2=0x%X"
+            % (win, tm, font, tpl, tb, cx, ctx_, cy, cty, t1, t2))
+
+
+@handler("Tm1Addr")
+def _on_tm1_addr(gdb, regs, ctx, cfg):
+    """0x08003B68: 原版 tm1 算出 VRAM 地址后，记录地址与窗口光标。"""
+    addr = regs.get("r0", 0) & 0xFFFFFFFF
+    win = regs.get("r5", 0) & 0xFFFFFFFF
+    if not (0x06004000 <= addr < 0x0600C000):
+        return
+    key = (addr, win)
+    if not ctx._hit(key):
+        return
+    font = tm = tb = 0
+    cx = ctx_ = cy = cty = 0
+    if 0x02000000 <= win < 0x03008000:
+        raw = _read_mem(gdb, win, 0x20)
+        if len(raw) >= 0x20:
+            tm = raw[0x0A]
+            font = raw[0x0B]
+            tb = int.from_bytes(raw[0x16:0x18], "little")
+            cx, ctx_, cy, cty = raw[0x1A], raw[0x1B], raw[0x1C], raw[0x1D]
+    ctx.log("[Tm1Addr] addr=0x%08X win=0x%08X tm=%d font=%d TB=0x%X"
+            " curX=%d curTX=%d curY=%d curTY=%d"
+            % (addr, win, tm, font, tb, cx, ctx_, cy, cty))
+
+
+@handler("TileDest")
+def _on_tile_dest(gdb, regs, ctx, cfg):
+    """0x088014D4: text_draw 的 tile 拷贝前，r1=目标 VRAM, r4=tile 号。
+
+    只记录落在 BG 字模区（0x06004000..0x0600C000）的写入，
+    用来回答「哪段文字把字模写进了状态图标 tileset」。
+    """
+    dest = regs.get("r1", 0) & 0xFFFFFFFF
+    tile = regs.get("r4", 0) & 0xFFFFFFFF
+    if not (0x06004000 <= dest < 0x0600C000):
+        return
+    win = regs.get("r5", 0) & 0xFFFFFFFF
+    key = (dest, tile)
+    if not ctx._hit(key):
+        return
+    tpl = 0
+    tm = font = tb = 0
+    cx = ctx_ = cy = cty = 0
+    if 0x02000000 <= win < 0x03008000:
+        raw = _read_mem(gdb, win, 0x20)
+        if len(raw) >= 0x20:
+            tpl = int.from_bytes(raw[0x00:0x04], "little")
+            tm = raw[0x0A]
+            font = raw[0x0B]
+            tb = int.from_bytes(raw[0x16:0x18], "little")
+            cx, ctx_, cy, cty = raw[0x1A], raw[0x1B], raw[0x1C], raw[0x1D]
+    ch = ""
+    if 0x02000000 <= win < 0x03008000:
+        raw2 = _read_mem(gdb, win, 0x18)
+        if len(raw2) >= 0x18:
+            tptr = int.from_bytes(raw2[0x10:0x14], "little")
+            idx = int.from_bytes(raw2[0x14:0x16], "little")
+            if 0x08000000 <= tptr < 0x0A000000 and idx:
+                seg = _read_mem(gdb, tptr + max(0, idx - 1), 6)
+                ch = seg.hex(" ")
+    ctx.log("[TileDest] dest=0x%08X tile=0x%X win=0x%08X tm=%d font=%d tpl=0x%08X"
+            " TB=0x%X curX=%d curTX=%d curY=%d curTY=%d ch=%s"
+            % (dest, tile, win, tm, font, tpl, tb, cx, ctx_, cy, cty, ch))
 
 
 @handler("Glyph3D")

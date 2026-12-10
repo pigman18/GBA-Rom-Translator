@@ -10,13 +10,48 @@
  *   - 中文 F7 名：把名字后的字段补到 48px（col14 起 6 个 tile）：
  *       4 字 = 48px，不补；
  *       3 字 = 36px，补一个 12px 空白字模（F7 00 00 F8，字库 248 槽全 0）；
+ *     已知限制：这个码位按引擎的码位换算（lead_adjust(hi)*256+lo）得到 0xFFF8，
+ *     超出字库范围，引擎只推进游标、不画字模，所以它不会清掉那一格已有的内容。
+ *     名字变短时（如四字名换成两字名「雷丘」），旧字的字模可能留在原位。
+ *     改成能真正画出空白字模的码位（hi=01）后，行内后续内容整体错位，
+ *     原因未查明，已撤回，未采用。
  *     然后跳过原来的 1 字节分隔空格，直接接 FC05 性别/等级尾巴。
  *   这样性别回到 col20、`/` 到 col21、固定面板 tile 在 col22（原版的空格位）、
  *   等级到 col23，与日文 5 字行的几何一致。
  *
  * 空白字模 248 槽已扫描：字库 128B 全 0，且产物 ROM 中 F7 00 00 F8 零引用。
+ *
+ * ---------------------------------------------------------------------------------
+ * 注入式落址（2026-12-10，BUG-49）
+ *
+ * 本界面行距 16px（2 个 tile 行）：行打印在 tile 行 top = 0,2,4,…，
+ * 行序号 r = top>>1，最多 16 行（32x32 tilemap 的 32 个 tile 行）。
+ * 引擎 tm1 网格按 (行号>>1)&7 只分 8 段，第 9 行起回绕到第 1 行那一段：
+ * 不同行的字模写进同一个 tile，后写的覆盖先写的（实测共用 tile 4 对：
+ * 043/044、081/082、0BF/0C0、0FD/0FE，即某行名字第 2 列与后面某行第 3 列）。
+ * 表现为 3 字名+♂ 的行第 2 个字残缺、等级区多出粉色「1」。
+ *
+ * 这里只给本入口指定「每一行用哪块 tile」，落址由引擎的注入式落址完成
+ * （text_tile.c TextTile_InjectBegin/End），引擎不认识本窗口。
+ *
+ * 专属池的依据（实测，run
+ * _probe_nav_search_menu/20261210T130450_617406，origin 侧，查找全流程
+ * 67 帧有 dump）：charBase 0 的 4bpp BG 在 0x200 以上只引用
+ * 0x280-0x2FC、0x311、0x31F、0x381、0x388、0x3F1、0x3F8、0x3FF；
+ * 下面三段在全流程中始终未被引用，且都不在任何 BG 的 tilemap 区
+ * （本屏 BG map 在 VRAM 0xD800/0xE800/0xF000/0xF800，charBase 0 的
+ * tile 0x000-0x3FF 只对应 VRAM 0x0000-0x7FFF）：
+ *   段 A  0x200..0x27F（128 个）   行 0..7
+ *   段 B  0x320..0x37F（96 个）    行 8..13
+ *   段 C  0x390..0x3AF（32 个，在未引用段 0x389..0x3F0 内）   行 14..15
+ *   共用  0x2FD..0x2FE（在未引用段 0x2FD..0x310 内）           各行相同的斜杠
+ * 列表滚动期间游戏自己只改写 VRAM 0xF000..0xF7FF（BG3 的 tilemap），
+ * 不碰图块区；进入详情页时游戏重载图块区。
+ *
+ * 未覆盖：进入动画的连拍帧没有 dump；美丽/聪明/可爱三种排序与其它存档未采集。
  */
 #include "game.h"
+#include "text_tile.h"
 
 #define ROW_BUF_LIMIT 64u
 #define NAME_FIELD_PX 48u
@@ -24,6 +59,21 @@
 #define BLANK_GLYPH_1 0x00u
 #define BLANK_GLYPH_2 0x00u
 #define BLANK_GLYPH_3 0xF8u
+
+/* 本界面专属池与行布局：由界面 hook 指定，引擎不内置。 */
+#define SL_ROWS_MAX     16u      /* 32 个 tile 行 / 每行 2 个 */
+#define SL_ROW_TILES    16u      /* 每行 8 个 tile 对（上片+下片） */
+#define SL_SEG_A        0x200u   /* 行 0..7   */
+#define SL_SEG_B        0x320u   /* 行 8..13  */
+#define SL_SEG_C        0x390u   /* 行 14..15 */
+#define SL_SEG_A_ROWS   8u
+#define SL_SEG_B_ROWS   6u
+#define SL_SHARED_BASE  0x2FDu   /* 各行相同的斜杠 */
+#define SL_COL0         14u      /* 名字首列（行首空格占 left=13，不画字模） */
+/* tx14..19 名字 + tx20 性别 + tx23 等级：各行内容不同，按行分配。
+ * tx21 斜杠各行相同，共用。tx22 是游戏自己的固定面板格，不分配。 */
+#define SL_ROW_MASK     0x027Fu  /* bit0..6 = tx14..20（名字 6 列 + 性别），bit9 = tx23（等级） */
+#define SL_SHARED_MASK  0x0080u  /* bit7 = tx21 */
 
 void PokeNav_SearchListRowText_Hook_C(uint8_t *buf)
 {
@@ -98,4 +148,40 @@ void PokeNav_SearchListRowText_Hook_C(uint8_t *buf)
 
     for (i = 0u; i < ti; ++i)
         buf[i] = tmp[i];
+}
+
+/* 每行的 tile 对起始地址（上片 t / 下片 t+1）。索引 = 行序号 0..15。 */
+static const uint16_t sRowBase[SL_ROWS_MAX] = {
+    SL_SEG_A + 0u * SL_ROW_TILES,  SL_SEG_A + 1u * SL_ROW_TILES,
+    SL_SEG_A + 2u * SL_ROW_TILES,  SL_SEG_A + 3u * SL_ROW_TILES,
+    SL_SEG_A + 4u * SL_ROW_TILES,  SL_SEG_A + 5u * SL_ROW_TILES,
+    SL_SEG_A + 6u * SL_ROW_TILES,  SL_SEG_A + 7u * SL_ROW_TILES,
+    SL_SEG_B + 0u * SL_ROW_TILES,  SL_SEG_B + 1u * SL_ROW_TILES,
+    SL_SEG_B + 2u * SL_ROW_TILES,  SL_SEG_B + 3u * SL_ROW_TILES,
+    SL_SEG_B + 4u * SL_ROW_TILES,  SL_SEG_B + 5u * SL_ROW_TILES,
+    SL_SEG_C + 0u * SL_ROW_TILES,  SL_SEG_C + 1u * SL_ROW_TILES,
+};
+
+/* 按本行的 top 开启注入式落址。
+ * 列表行函数 0x080EBCB4(arg1=top) 的调用者（0x080EBC1C）从结构字段取首行的 top，
+ * 每画一行 top += 2；实测各行打印在 tile 行 0,2,4,…，所以行序号 = top>>1。
+ *
+ * 只对「以 F7 中文名开头的行」开启：上面的补位逻辑只把中文名补到固定 48px，
+ * 性别、斜杠、等级才落在固定的 tx20/tx21/tx23。英文/日文昵称的行不补位，
+ * 性别与斜杠的位置随名字长度变化（实测有的行性别在 tx21，有的行斜杠在 tx21），
+ * 共用斜杠的 tile 会被它们互相覆盖（2026-12-10：nav_full 英文昵称行斜杠消失）。
+ * 这些行不开启注入，保持引擎默认落址，与改动前完全一致。
+ * top 为奇数或超出 16 行时也不开启。 */
+void PokeNav_SearchListRowText_Inject(unsigned top, const uint8_t *buf)
+{
+    unsigned row;
+
+    top &= 0xFFu;              /* 原版 0x080EBCEA：打印用 top = r6 & 0xFF */
+    if (!buf || buf[0] != 0x00u || buf[1] != 0xF7u || buf[2] != 0x00u)
+        return;                /* 不是「行首空格 + F7 中文名」的行 */
+    row = top >> 1;
+    if ((top & 1u) != 0u || row >= SL_ROWS_MAX)
+        return;
+    TextTile_InjectBegin(SL_COL0, SL_ROW_MASK, sRowBase[row],
+                         SL_SHARED_MASK, SL_SHARED_BASE);
 }

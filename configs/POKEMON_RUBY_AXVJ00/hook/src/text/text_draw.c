@@ -337,7 +337,10 @@ static void grid_load_screen(TextPrinter *win, GridTarget *t,
     tpl = win_template(win);
     t0 = linear ? grid_tile_linear(win) : TextTile_Resolve(win, t->col, ncols);
     ty = grid_cursor_ty(win);
-    hi = linear ? GRID_TILE_BITS : GRID_TILE_LIMIT;
+    /* 注入式落址期间 tile 号可超过 GRID_TILE_LIMIT（专属池由界面 hook 指定）；
+     * 其余情况维持 0x1F0 上限。linear(tm0) 一直是 10 位上限。 */
+    hi = (linear || (!linear && TextTile_InjectActive())) ? GRID_TILE_BITS
+                                                          : GRID_TILE_LIMIT;
 
     if (tpl) {
         map = (const uint16_t *)(const void *)(uintptr_t)win_u32(tpl, TPL_TILEMAP);
@@ -456,11 +459,12 @@ static void grid_emit_tm1(TextPrinter *win, GridTarget *t,
 {
     uint16_t t0 = TextTile_Resolve(win, t->col, ncols);
     unsigned c;
+    unsigned limit = TextTile_InjectActive() ? GRID_TILE_BITS : GRID_TILE_LIMIT;
 
     (void)phase;
     (void)width_px;
     (void)adv_px;
-    if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > GRID_TILE_LIMIT) {
+    if ((unsigned)t0 + 2u * (ncols - 1u) + 2u > limit) {
         win_set_u8(win, WIN_CURSOR_TILE_X, (uint8_t)(t->rel + delta));
         return;
     }

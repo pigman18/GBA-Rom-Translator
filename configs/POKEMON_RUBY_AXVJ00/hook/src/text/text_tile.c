@@ -434,7 +434,78 @@ static uint16_t grid_tile_find_free_odd(TextPrinter *win, unsigned col,
 }
 
 /* =====================================================================
- * §7 导出：解析本字真正要写的 tile
+ * §8 注入式落址（由界面 hook 开启；引擎不认识窗口/场景）
+ * ===================================================================== */
+#define TT_INJECT ((volatile TextTileInject *)(uintptr_t)TT_INJECT_BASE)
+
+void TextTile_InjectBegin(uint16_t col0, uint16_t col_mask, uint16_t row_base,
+                          uint16_t shared_mask, uint16_t shared_base)
+{
+    volatile TextTileInject *j = TT_INJECT;
+    unsigned i;
+
+    j->col0        = col0;
+    j->col_mask    = col_mask;
+    j->row_base    = row_base;
+    j->shared_mask = shared_mask;
+    j->shared_base = shared_base;
+    for (i = 0u; i < 10u; ++i)
+        j->reserved[i] = 0u;
+    j->magic       = TT_INJECT_MAGIC;      /* 最后写：开启 */
+}
+
+void TextTile_InjectEnd(void)
+{
+    TT_INJECT->magic = 0u;
+}
+
+int TextTile_InjectActive(void)
+{
+    return TT_INJECT->magic == TT_INJECT_MAGIC;
+}
+
+/* 掩码里第 rel 位之前有几个 1（= 该列是第几个被选中的列）。
+ * rel < 16；用循环逐位累计，不用除法（裸机链接无 __aeabi_uidiv）。 */
+static unsigned grid_inject_index(unsigned mask, unsigned rel)
+{
+    unsigned n = 0u;
+    unsigned i;
+
+    for (i = 0u; i < rel; ++i) {
+        if (mask & (1u << i))
+            ++n;
+    }
+    return n;
+}
+
+/* 注入落址。返回 tile 号；0xFFFF = 该列不在注入范围内（调用方沿用默认）。 */
+static uint16_t grid_inject_tile(unsigned col)
+{
+    volatile TextTileInject *j = TT_INJECT;
+    unsigned rel;
+    unsigned base;
+    unsigned mask;
+
+    /* 段 0：本行 tile 对 */
+    rel = col - j->col0;
+    if (col >= j->col0 && rel < 16u && (j->col_mask & (1u << rel))) {
+        mask = j->col_mask;
+        base = j->row_base;
+    } else if (j->shared_mask != 0u) {
+        /* 段 1：各行共用 */
+        rel = col - j->col0;
+        if (col < j->col0 || rel >= 16u || !(j->shared_mask & (1u << rel)))
+            return 0xFFFFu;
+        mask = j->shared_mask;
+        base = j->shared_base;
+    } else {
+        return 0xFFFFu;
+    }
+    return (uint16_t)(base + grid_inject_index(mask, rel) * 2u);
+}
+
+/* =====================================================================
+ * §9 导出：解析本字真正要写的 tile
  * ===================================================================== */
 uint16_t TextTile_Resolve(TextPrinter *win, unsigned col, unsigned ncols)
 {
@@ -442,6 +513,18 @@ uint16_t TextTile_Resolve(TextPrinter *win, unsigned col, unsigned ncols)
     uint16_t t0;
     uint16_t alt;
     uint32_t base;
+
+    /* 注入式落址：仅 tm1 非缓冲窗口；由界面 hook 开关，引擎不加场景判断。
+     * ncols>1（12px 跨列）时首列仍是本字左缘，同样按注入公式取号。 */
+    if (TextTile_InjectActive()
+        && win_u8(win, WIN_TEXTMODE) == 1u
+        && win_u32(win_template(win), TPL_TILEMAP) != 0u) {
+        uint16_t it = grid_inject_tile(col);
+
+        if (it == 0xFFFFu)
+            return grid_tile(win, col);   /* 行外列：维持旧行为（推进/不写由上层判） */
+        return it;
+    }
 
     t0 = grid_tile(win, col);
     /* ncols>1（12px 跨列 / phase=4 共享列）不迁移：共享列左 4px 属于前一个字。 */

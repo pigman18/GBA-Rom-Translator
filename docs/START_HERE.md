@@ -13,6 +13,7 @@
 | 通用 | `通用/10-GBA文本渲染原理.md` | 三层结构、原版 vs 汉化模型、12px 占 4 tile、为什么不能换 char block |
 | 通用 | `通用/11-BG图层分离检查规范.md` | **显示类问题必读：BG0..BG3 分层渲染、tilemap/tile 取证、GDB 写监视判据** |
 | 通用 | `通用/12-固定思维案例.md` | **修显示问题前的分层判据、反面教材与检查清单（2026-12-09 起）** |
+| 通用 | `通用/14-UI显示问题定位工作流.md` | 判层→文档/静态/GDB 取证→界面层修复→逐帧验收；配套 skill `ui-layout-debug` |
 | AXVJ | `POKEMON_RUBY_AXVJ00/00-总览.md` | 现状、产物基线 SHA、未修项、路径 |
 | AXVJ | `POKEMON_RUBY_AXVJ00/10-文本与数据.md` | 协议、注入模型、27 模块表、表算法、物种名、背包 |
 | AXVJ | `POKEMON_RUBY_AXVJ00/20-渲染与钩子.md` | textMode 分派、字段、常量、补丁站点、已证伪 |

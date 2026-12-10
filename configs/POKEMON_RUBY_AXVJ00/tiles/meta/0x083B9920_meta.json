@@ -5,15 +5,15 @@
   "compression": "lz77_swap",
   "raw_size": 3072,
   "sprite_size_px": [
-    32,
+    128,
     16
   ],
-  "sprite_count": 12,
+  "sprite_count": 3,
   "tile_size_px": [
     8,
     8
   ],
-  "tiles_per_sprite": 8,
+  "tiles_per_sprite": 32,
   "tile_order": "row_major",
   "palette": {
     "rom_address": "0x083B9900",
@@ -22,20 +22,7 @@
     "palette_size": 32,
     "colors_per_bank": 16
   },
-  "palette_bank_per_sprite": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-  ],
+  "palette_bank_per_sprite": null,
   "use_per_sprite_bank": false,
   "pointer_sources": [
     {
@@ -56,42 +43,16 @@
     {
       "index": 2,
       "file": "0x083B9920_02.png"
-    },
+    }
+  ],
+  "sprite_layout": [
     {
-      "index": 3,
-      "file": "0x083B9920_03.png"
-    },
-    {
-      "index": 4,
-      "file": "0x083B9920_04.png"
-    },
-    {
-      "index": 5,
-      "file": "0x083B9920_05.png"
-    },
-    {
-      "index": 6,
-      "file": "0x083B9920_06.png"
-    },
-    {
-      "index": 7,
-      "file": "0x083B9920_07.png"
-    },
-    {
-      "index": 8,
-      "file": "0x083B9920_08.png"
-    },
-    {
-      "index": 9,
-      "file": "0x083B9920_09.png"
-    },
-    {
-      "index": 10,
-      "file": "0x083B9920_10.png"
-    },
-    {
-      "index": 11,
-      "file": "0x083B9920_11.png"
+      "tile_offset": 0,
+      "tile_w": 4,
+      "tile_h": 2,
+      "count": 12,
+      "bank": 0,
+      "merge_group": 4
     }
   ]
 }

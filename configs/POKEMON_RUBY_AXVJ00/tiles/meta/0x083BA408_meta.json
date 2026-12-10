@@ -5,15 +5,15 @@
   "compression": "lz77_swap",
   "raw_size": 1536,
   "sprite_size_px": [
-    64,
+    96,
     32
   ],
-  "sprite_count": 2,
+  "sprite_count": 1,
   "tile_size_px": [
     8,
     8
   ],
-  "tiles_per_sprite": 32,
+  "tiles_per_sprite": 48,
   "tile_order": "row_major",
   "palette": {
     "rom_address": "0x083BA168",
@@ -35,10 +35,6 @@
     {
       "index": 0,
       "file": "0x083BA408_00.png"
-    },
-    {
-      "index": 1,
-      "file": "0x083BA408_01.png"
     }
   ],
   "sprite_layout": [
@@ -47,7 +43,8 @@
       "tile_w": 8,
       "tile_h": 4,
       "count": 1,
-      "bank": 0
+      "bank": 0,
+      "merge": true
     },
     {
       "tile_offset": 32,

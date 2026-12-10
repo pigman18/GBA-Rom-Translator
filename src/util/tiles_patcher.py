@@ -1312,6 +1312,23 @@ def probe_data(rom: bytes, search_data: bytes) -> list:
 # Export 命令
 # ─────────────────────────────────────────────
 
+def _layout_units(layout):
+    """把 sprite_layout 按 merge 标志分组成「输出单元」。
+
+    merge: true 表示该段与下一段在游戏里是同一行相邻 sprite，
+    导出时横向拼成一张图、导入时按各段宽度裁回。
+    """
+    units, cur = [], []
+    for seg in layout:
+        cur.append(seg)
+        if not seg.get("merge"):
+            units.append(cur)
+            cur = []
+    if cur:
+        units.append(cur)
+    return units
+
+
 def cmd_export(args):
     rom_path = Path(args.rom)
 
@@ -1626,10 +1643,49 @@ def _cmd_export_one(args):
         layout = getattr(args, "sprite_layout", None)
         if layout:
             # ── 混排尺寸：按段解码 ──
+            #   merge_group: N  同一段里每 N 个 sprite 横向拼成一张图（同尺寸重复）
+            #   merge: true     本段与下一段横向拼成一张图（不同尺寸相邻）
             tile_size = {1: 8, 4: 32, 8: 64}[bpp]
             images = []
-            seg_meta = []
-            for seg in layout:
+            units = _layout_units(layout)
+
+            def _decode_at(off_tiles, tw, th, pal):
+                per = tw * th
+                start = off_tiles * tile_size
+                chunk = raw_data[start:start + per * tile_size]
+                if len(chunk) < per * tile_size:
+                    print(f"错误: tile_offset={off_tiles} 超出数据范围")
+                    sys.exit(1)
+                return decode_tiles(chunk, bpp, tw, th, count=1, palette=pal)[0]
+
+            def _hstack(parts):
+                canvas = Image.new("RGBA", (sum(p.width for p in parts),
+                                            max(p.height for p in parts)),
+                                   (0, 0, 0, 0))
+                x = 0
+                for p in parts:
+                    canvas.paste(p, (x, 0))
+                    x += p.width
+                return canvas
+
+            for unit in units:
+                merged = len(unit) > 1
+                if merged:
+                    parts = []
+                    for seg in unit:
+                        tw = int(seg["tile_w"]); th = int(seg["tile_h"])
+                        if int(seg.get("count", 1)) != 1:
+                            print(f"错误: merge 段 {seg} 只能 count=1")
+                            sys.exit(1)
+                        bank = int(seg.get("bank", 0))
+                        pal = (palette_banks[bank]
+                               if palette_banks and bank < len(palette_banks)
+                               else palette_flat)
+                        parts.append(_decode_at(int(seg.get("tile_offset", 0)),
+                                                tw, th, pal))
+                    images.append(_hstack(parts))
+                    continue
+                seg = unit[0]
                 tw = int(seg["tile_w"]); th = int(seg["tile_h"])
                 n = int(seg.get("count", 1))
                 off_tiles = int(seg.get("tile_offset", 0))
@@ -1638,19 +1694,15 @@ def _cmd_export_one(args):
                        if palette_banks and bank < len(palette_banks)
                        else palette_flat)
                 per = tw * th
-                for i in range(n):
-                    start = (off_tiles + i * per) * tile_size
-                    chunk = raw_data[start:start + per * tile_size]
-                    if len(chunk) < per * tile_size:
-                        break
-                    images.append(decode_tiles(chunk, bpp, tw, th,
-                                               count=1, palette=pal)[0])
-                    seg_meta.append({"tile_offset": off_tiles + i * per,
-                                     "tile_w": tw, "tile_h": th, "bank": bank})
+                mg = max(1, int(seg.get("merge_group", 1) or 1))
+                for g0 in range(0, n, mg):
+                    grp = [off_tiles + i * per for i in range(g0, min(g0 + mg, n))]
+                    parts = [_decode_at(o, tw, th, pal) for o in grp]
+                    images.append(parts[0] if len(parts) == 1 else _hstack(parts))
             for i, img in enumerate(images):
                 img.save(output_dir / f"{prefix}_{i:02d}.png")
             count = len(images)
-            print(f"导出 {count} 个 sprite（{len(layout)} 段混排）→ {output_dir}")
+            print(f"导出 {count} 张图（{len(layout)} 段 / {len(units)} 组混排）→ {output_dir}")
             sprite_w, sprite_h = images[0].width, images[0].height
             tiles_per_sprite = 0
             bank_list = None
@@ -2294,30 +2346,73 @@ def cmd_import(args):
         else:
             layout = meta.get("sprite_layout")
             if layout:
-                # ── 混排尺寸：按段编码，每段用各自的 tile_w/tile_h/bank ──
+                # ── 混排尺寸：按段编码；merge 段从一张图按宽度裁回各段 ──
                 all_raw = bytearray()
                 idx = 0
-                for seg in layout:
-                    tw = int(seg["tile_w"]); th = int(seg["tile_h"])
-                    n = int(seg.get("count", 1))
-                    bank = int(seg.get("bank", 0))
-                    pal_slice = (palette_flat[bank * 16:(bank + 1) * 16]
-                                 if palette_flat and len(palette_flat) >= (bank + 1) * 16
-                                 else palette_flat or [])
-                    for _ in range(n):
+                units = _layout_units(layout)
+
+                def _pal_slice(bank):
+                    return (palette_flat[bank * 16:(bank + 1) * 16]
+                            if palette_flat and len(palette_flat) >= (bank + 1) * 16
+                            else palette_flat or [])
+
+                for unit in units:
+                    if len(unit) == 1:
+                        seg = unit[0]
+                        tw = int(seg["tile_w"]); th = int(seg["tile_h"])
+                        n = int(seg.get("count", 1))
+                        mg = max(1, int(seg.get("merge_group", 1) or 1))
+                        pal_slice = _pal_slice(int(seg.get("bank", 0)))
+                        for g0 in range(0, n, mg):
+                            png_file = tiles_dir / f"{prefix}_{idx:02d}.png"
+                            if not png_file.exists():
+                                print(f"错误: 找不到 {png_file}")
+                                sys.exit(1)
+                            img = Image.open(png_file).convert("RGBA")
+                            grp = list(range(g0, min(g0 + mg, n)))
+                            if len(grp) == 1:
+                                parts = [img]
+                            else:
+                                if img.width < tw * 8 * len(grp) or img.height < th * 8:
+                                    print(f"错误: {png_file.name} 尺寸 {img.size} "
+                                          f"放不下 {len(grp)} 个 {tw * 8}x{th * 8}")
+                                    sys.exit(1)
+                                parts = [img.crop((k * tw * 8, 0,
+                                                   (k + 1) * tw * 8, th * 8))
+                                         for k in range(len(grp))]
+                            for part in parts:
+                                if bpp == 8:
+                                    all_raw.extend(encode_tiles_8bpp_from_raw(
+                                        [part], tw, th, pal_slice))
+                                else:
+                                    all_raw.extend(encode_tiles_4bpp_from_raw(
+                                        [part], tw, th, pal_slice))
+                            idx += 1
+                    else:
                         png_file = tiles_dir / f"{prefix}_{idx:02d}.png"
                         if not png_file.exists():
                             print(f"错误: 找不到 {png_file}")
                             sys.exit(1)
                         img = Image.open(png_file).convert("RGBA")
-                        if bpp == 8:
-                            all_raw.extend(encode_tiles_8bpp_from_raw(
-                                [img], tw, th, pal_slice))
-                        else:
-                            all_raw.extend(encode_tiles_4bpp_from_raw(
-                                [img], tw, th, pal_slice))
+                        x = 0
+                        for seg in unit:
+                            tw = int(seg["tile_w"]); th = int(seg["tile_h"])
+                            w_px, h_px = tw * 8, th * 8
+                            if x + w_px > img.width or h_px > img.height:
+                                print(f"错误: {png_file.name} 尺寸 {img.size} 放不下 "
+                                      f"merge 段 {seg}")
+                                sys.exit(1)
+                            part = img.crop((x, 0, x + w_px, h_px))
+                            pal_slice = _pal_slice(int(seg.get("bank", 0)))
+                            if bpp == 8:
+                                all_raw.extend(encode_tiles_8bpp_from_raw(
+                                    [part], tw, th, pal_slice))
+                            else:
+                                all_raw.extend(encode_tiles_4bpp_from_raw(
+                                    [part], tw, th, pal_slice))
+                            x += w_px
                         idx += 1
-                print(f"混排导入 {idx} 个 sprite（{len(layout)} 段）")
+                print(f"混排导入 {idx} 张图（{len(layout)} 段 / {len(units)} 组）")
             for i in ([] if layout else range(count)):
                 # 优先读 .raw，没有则读 .png
                 raw_file = tiles_dir / f"{prefix}_{i:02d}.raw"

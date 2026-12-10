@@ -9596,47 +9596,53 @@ tiles:
   # ── 2026-12-10：与日版 tiles 一一对应的整块 tileset（32x16 / 64x32 粒度）──
   # 日版 preset 见 src/util/configs/POKEMON_RUBY_AXVJ00.yaml 同名 id。
   # 导出后把 PNG 复制到日版 tiles 目录即可（调色板除 index0 透明色外逐字节相同）。
+  - id: nav_strips
+    label: 导航菜单条带（5 条 OBJ）
+    default: false
+    address: '0x086B5B50'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x08E88A28'
+    sprite_layout:
+    - {tile_offset: 0,  tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
+    - {tile_offset: 96, tile_w: 4, tile_h: 2, count: 8,  bank: 1, merge_group: 4}
   - id: search_filter_strips
     label: 状态→查找 筛选列表彩色条带
     default: false
     address: '0x086B29E0'
     format: 4bpp
     compression: lz77_swap
-    sprite_size: 32x16
-    count: 24
     palette: '0x08E8B1C4'
-    bank_list: 0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1
-    per_sprite_bank: true
+    sprite_layout:
+    - {tile_offset: 0,  tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
+    - {tile_offset: 96, tile_w: 4, tile_h: 2, count: 12, bank: 1, merge_group: 4}
   - id: nav_sys_menu_strips
     label: ポケナビ系统菜单条带
     default: false
     address: '0x086B6FD0'
     format: 4bpp
     compression: lz77_swap
-    sprite_size: 32x16
-    count: 12
     palette: '0x08E89958'
-    bank_list: 0,0,0,0,0,0,0,0,0,0,0,0
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
   - id: nav_pokemon_search_title
     label: ポケモンサーチ/てもちポケモン等标题条
     default: false
     address: '0x086B24A0'
     format: 4bpp
     compression: lz77_swap
-    sprite_size: 32x16
-    count: 8
     palette: '0x08E88A68'
-    bank_list: 0,0,0,0,0,0,0,0
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 8, bank: 0, merge_group: 2}
   - id: search_result_labels
     label: 查找结果页 かしこさ等标签
     default: false
     address: '0x086B27A0'
     format: 4bpp
     compression: lz77_swap
-    sprite_size: 32x16
-    count: 6
     palette: '0x08E8ACE4'
-    bank_list: 0,0,0,0,0,0
+    sprite_layout:
+    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 6, bank: 0, merge_group: 2}
   - id: main_menu_title
     label: 主菜单标题「菜单」
     default: false
@@ -9645,7 +9651,7 @@ tiles:
     compression: lz77_swap
     palette: '0x08E88A68'
     sprite_layout:
-    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
     - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
   - id: cond_title
     label: 状态子界面标题
@@ -9655,7 +9661,7 @@ tiles:
     compression: lz77_swap
     palette: '0x08E88A68'
     sprite_layout:
-    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
     - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
   - id: ribbon_title
     label: 纪念奖章标题
@@ -9666,7 +9672,7 @@ tiles:
     compression: lz77_swap
     palette: '0x08E88A68'
     sprite_layout:
-    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
     - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
   - id: trainer_eye_title
     label: 训练家之眼子界面标题
@@ -9676,7 +9682,7 @@ tiles:
     compression: lz77_swap
     palette: '0x08E8ACE4'
     sprite_layout:
-    - {tile_offset: 0, tile_w: 8, tile_h: 4, count: 1, bank: 0}
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
     - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
   - id: map_top_labels
     label: 地图顶部标签条

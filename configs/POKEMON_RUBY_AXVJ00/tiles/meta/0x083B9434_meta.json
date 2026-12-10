@@ -5,15 +5,15 @@
   "compression": "lz77_swap",
   "raw_size": 5120,
   "sprite_size_px": [
-    32,
+    128,
     16
   ],
-  "sprite_count": 20,
+  "sprite_count": 5,
   "tile_size_px": [
     8,
     8
   ],
-  "tiles_per_sprite": 8,
+  "tiles_per_sprite": 32,
   "tile_order": "row_major",
   "palette": {
     "rom_address": "0x083B93F4",
@@ -22,29 +22,8 @@
     "palette_size": 128,
     "colors_per_bank": 16
   },
-  "palette_bank_per_sprite": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1
-  ],
-  "use_per_sprite_bank": true,
+  "palette_bank_per_sprite": null,
+  "use_per_sprite_bank": false,
   "pointer_sources": [
     {
       "address": "0x080ECDDC",
@@ -72,66 +51,24 @@
     {
       "index": 4,
       "file": "0x083B9434_04.png"
+    }
+  ],
+  "sprite_layout": [
+    {
+      "tile_offset": 0,
+      "tile_w": 4,
+      "tile_h": 2,
+      "count": 12,
+      "bank": 0,
+      "merge_group": 4
     },
     {
-      "index": 5,
-      "file": "0x083B9434_05.png"
-    },
-    {
-      "index": 6,
-      "file": "0x083B9434_06.png"
-    },
-    {
-      "index": 7,
-      "file": "0x083B9434_07.png"
-    },
-    {
-      "index": 8,
-      "file": "0x083B9434_08.png"
-    },
-    {
-      "index": 9,
-      "file": "0x083B9434_09.png"
-    },
-    {
-      "index": 10,
-      "file": "0x083B9434_10.png"
-    },
-    {
-      "index": 11,
-      "file": "0x083B9434_11.png"
-    },
-    {
-      "index": 12,
-      "file": "0x083B9434_12.png"
-    },
-    {
-      "index": 13,
-      "file": "0x083B9434_13.png"
-    },
-    {
-      "index": 14,
-      "file": "0x083B9434_14.png"
-    },
-    {
-      "index": 15,
-      "file": "0x083B9434_15.png"
-    },
-    {
-      "index": 16,
-      "file": "0x083B9434_16.png"
-    },
-    {
-      "index": 17,
-      "file": "0x083B9434_17.png"
-    },
-    {
-      "index": 18,
-      "file": "0x083B9434_18.png"
-    },
-    {
-      "index": 19,
-      "file": "0x083B9434_19.png"
+      "tile_offset": 96,
+      "tile_w": 4,
+      "tile_h": 2,
+      "count": 8,
+      "bank": 1,
+      "merge_group": 4
     }
   ]
 }

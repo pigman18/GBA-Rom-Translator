@@ -5,15 +5,15 @@
   "compression": "lz77_swap",
   "raw_size": 2048,
   "sprite_size_px": [
-    32,
+    64,
     16
   ],
-  "sprite_count": 8,
+  "sprite_count": 4,
   "tile_size_px": [
     8,
     8
   ],
-  "tiles_per_sprite": 8,
+  "tiles_per_sprite": 16,
   "tile_order": "row_major",
   "palette": {
     "rom_address": "0x083BA168",
@@ -22,16 +22,7 @@
     "palette_size": 96,
     "colors_per_bank": 16
   },
-  "palette_bank_per_sprite": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-  ],
+  "palette_bank_per_sprite": null,
   "use_per_sprite_bank": false,
   "pointer_sources": [
     {
@@ -56,22 +47,16 @@
     {
       "index": 3,
       "file": "0x083BA91C_03.png"
-    },
+    }
+  ],
+  "sprite_layout": [
     {
-      "index": 4,
-      "file": "0x083BA91C_04.png"
-    },
-    {
-      "index": 5,
-      "file": "0x083BA91C_05.png"
-    },
-    {
-      "index": 6,
-      "file": "0x083BA91C_06.png"
-    },
-    {
-      "index": 7,
-      "file": "0x083BA91C_07.png"
+      "tile_offset": 0,
+      "tile_w": 4,
+      "tile_h": 2,
+      "count": 8,
+      "bank": 0,
+      "merge_group": 2
     }
   ]
 }

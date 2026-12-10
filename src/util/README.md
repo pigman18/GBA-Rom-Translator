@@ -93,7 +93,7 @@ python tiles_patcher.py export ROMS/rom.gba 0x087EE9C8 \
 ### 混排尺寸：sprite_layout
 
 一个 tileset 被**不同尺寸**的 OAM sprite 共用时（如 48 tile = 64×32 + 32×32），
-单一 `sprite_size` 表达不了，用 `sprite_layout` 逐段描述：
+或一条可见标签由多个相邻 sprite 拼成时，用 `sprite_layout` 逐段描述：
 
 ```yaml
 # configs/<gameId>.yaml 的 tiles.presets 里
@@ -103,22 +103,43 @@ python tiles_patcher.py export ROMS/rom.gba 0x087EE9C8 \
   compression: lz77_swap
   palette: '0x083BA168'
   sprite_layout:
-    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0}   # 64×32
-    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}   # 32×32
+    # 游戏里 64x32 在 x=0、32x32 在 x=64，导出拼成 96x32 一张
+    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
+    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+
+- id: nav_strips
+  address: '0x083B9434'
+  sprite_layout:
+    # 20 个 32x16 OAM = 5 条 × 4 个，每 4 个拼成一条 128x16
+    - {tile_offset: 0,  tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
+    - {tile_offset: 96, tile_w: 4, tile_h: 2, count: 8,  bank: 1, merge_group: 4}
 ```
 
-命令行等价写法：
+字段：`tile_offset`（起始 tile 号）、`tile_w`/`tile_h`（该段单 sprite 的 tile 宽高）、
+`count`（该段 sprite 数）、`bank`（该段用的调色板 bank）。
+
+拼接字段：
+
+| 字段 | 含义 |
+|---|---|
+| `merge_group: N` | 段内每 N 个同尺寸 sprite 横向拼成一张图（同尺寸重复，如一条标签 = 4 个 32×16） |
+| `merge: true` | 本段与下一段横向拼成一张图（不同尺寸相邻，如 64×32 + 32×32） |
+
+导出与导入都按段处理；导入时按各段宽度把拼合的图裁回，再用每段自己的
+`tile_w`/`tile_h`/`bank` 编码回原 tileset。
+
+> **注意**：不能把 4 个 32×16 写成 `tile_w: 16, tile_h: 2` 直接读——GBA sprite 的
+> tile 是按 sprite 顺序排列的（每个 sprite 内部行优先），宽读会把行错位拼成花屏。
+> 必须用 `merge_group` 逐 sprite 解码后横向拼接。
+
+命令行等价写法（`merge` 用 JSON）：
 
 ```bash
 python tiles_patcher.py export rom.gba 0x083BA1A8 \
   --format 4bpp --compression lz77_swap --palette 0x083BA168 \
-  --sprite-layout '[{"tile_offset":0,"tile_w":8,"tile_h":4,"count":1,"bank":0},
+  --sprite-layout '[{"tile_offset":0,"tile_w":8,"tile_h":4,"count":1,"bank":0,"merge":true},
                     {"tile_offset":32,"tile_w":4,"tile_h":4,"count":1,"bank":0}]'
 ```
-
-字段：`tile_offset`（起始 tile 号）、`tile_w`/`tile_h`（该段单 sprite 的 tile 宽高）、
-`count`（该段 sprite 数）、`bank`（该段用的调色板 bank）。导出与导入都按段处理，
-导入时每段用自己的尺寸与 bank 编码回原 tileset。
 
 **输出文件:**
 

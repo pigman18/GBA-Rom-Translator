@@ -50,8 +50,8 @@
 ; 【修法（2026-11-24 实施，两个 hook）】
 ;   hook A  0x08042440  StringCopy(dst=gDSB+3, src=nickname)
 ;           → 换成「species 查中文名表写完整名」，绕开 nickname[10] 截断。
-;   hook B  0x08042536  → 跳过 0x08042536..0x080425A6 整段 0x2B 覆盖，
-;           直接到 0x080425A8（第二段 EWRAM→VRAM 拷贝，那一段是需要的）。
+;   hook B  0x08042536  → 不再整段跳过：只写 elem 0x2B 的前 24B 装饰
+;           （row0..5）到 7 个单元，保留 row6..7 字形，再跳 0x080425A8。
 ;   逻辑见 src/battle/MonName_HealthboxCopy_entry.s。
 ; =============================================================================
 
@@ -66,8 +66,8 @@ MonName_HealthboxCopy_Tramp:
 .pool
 
 ; hook B：0x08042536 → 0x081B5070（距 1.45MB）
-;   ★ 覆盖 0x08042536..0x08042538（movs r5,#3 / movs r7,#0 / cmp r7,r8 之前）
-;   只覆盖 4 字节，保留 0x0804253A 起的 cmp/bcs（虽然被跳过，但保持字节完整性）
+;   ★ 覆盖 movs r5,#3 / movs r7,#0 两条（4 字节），保留 0x0804253A 起的
+;   cmp/bcs（虽然被跳过，但保持字节完整性）
 .org 0x08042536
     bl MonName_HealthboxCopy_SkipTiler_Tramp
 

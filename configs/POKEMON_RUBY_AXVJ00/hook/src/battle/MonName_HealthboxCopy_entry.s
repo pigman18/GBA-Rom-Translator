@@ -1,5 +1,5 @@
 @ =============================================================================
-@ MonName_HealthboxCopy_entry.s — 战斗血条名字：完整中文名 + 跳过日文字模二次覆盖
+@ MonName_HealthboxCopy_entry.s — 战斗血条名字：完整中文名 + 0x2B 装饰写入
 @
 @ ── 权威源码（tools/pokeruby/src/battle_interface.c:1495 sub_80451A0）────────
 @ 完整流程（这是唯一权威）：
@@ -12,8 +12,8 @@
 @   ptr[0..] = FC 03 02 / FC 01 0A|0B / FC 13 37
 @   ptr = &eBattleInterfaceGfxBuffer[0x520 + pos * 0x180];   // = 0x02000520 + pos*0x180
 @   RenderTextHandleBold(ptr, gDisplayedStringBattle);       // 强制 tm=2 buffered
-@   // ↓ 日文 8x8 字模二次覆盖（见 hook B）
-@   if (LANGUAGE==1 && !isEgg) { while(*p!=EOS) { ... CpuCopy32(elem 0x2B, ptr+0x40*i, 32); i++; p++; } }
+@   // ↓ 原名 0x2B/0x2C/0x2D 覆盖段（hook B 只保留 0x2B 装饰）
+@   if (LANGUAGE==1 && !isEgg) { while(*p!=EOS) { ... CpuCopy32(elem, ptr+0x40*i, 32); i++; p++; } }
 @   for (; i < 7; i++) CpuCopy32(elem 0x2B, ptr+64*i, 32);
 @
 @ ── AXVJ 反汇编（全部实测）──────────────────────────────────────────────
@@ -29,11 +29,12 @@
 @   0x0804252E  adds r0, r6              ; r0 = tileData
 @   0x08042530  adds r1, r4              ; r1 = gDisplayedStringBattle
 @   0x08042532  bl   0x08002CC0          ; RenderTextHandleBold（强制 tm=2）
-@   0x08042536  movs r5, #3              ; ★ 0x2B 覆盖循环起点
+@   0x08042536  movs r5, #3              ; ★ 覆盖循环起点（hook B）
 @   0x0804253A  cmp  r7, r8 / bcs 0x80425A8
 @   0x0804253E  ldr  r0, =0x0202362C     ; 名字串
-@   0x08042542  ldrb r1, [r0]            ; 每字节画一个 8x8 块
-@   0x08042598  bl   0x081B1294          ; CpuSet(elem, dst, 32B)
+@   0x08042542  ldrb r1, [r0]            ; 每字节选 elem 0x2B/2C/2D
+@   0x0804258E  bl   0x08040EF8          ; GetHealthboxElementGfxPtr
+@   0x08042598  bl   0x081B1294          ; CpuSet(elem, ptr+64*i, 32B) 只写 up 片
 @   0x080425A8  ... 第二段：EWRAM → VRAM
 @
 @ ── 为什么名字必须由 hook A 写（不能用原版 nickname）──────────────────
@@ -44,17 +45,21 @@
 @ ⇒ hook A 用 species 查中文名表，直接写完整名到 dst。
 @ 存档完全不碰 → 串回日版不乱码（与队伍 BUG-13、P12 同一原则）。
 @
-@ ── 为什么还要 hook B（跳过 0x2B 覆盖）────────────────────────────────
-@ 我们的 buffered 引擎（PrintNextChar_hook.c）已经按 rel*64B 把中文画进
-@ EWRAM 缓冲，每个字占 1 个 64B 单元（上下两片 8x8）。
-@ 而原版这段循环是给「日文 6 字节名」设计的：
-@   · 中文 F7 00 hi lo 被当 4 个独立字节 → 1 汉字吃掉 4 次 i++
-@   · 3 汉字 = 12 次 >> 上限 7
-@   · elem 0x2B 是「擦格子的底色条」（实测行2-7 = 6/7/3/2 四色渐变）
-@ ⇒ 它把已经画好的中文上半截盖成横条，就是 BUG-12 的真根因。
+@ ── 为什么必须接管 hook B（0x2B 装饰）──────────────────────────────────
+@ 我们的 buffered 引擎（PrintNextChar_hook.c）已经把中文画进 EWRAM 缓冲：
+@ 每个字占 1 个 64B 单元，只写 bytes 24..63（Small 字形 ink 行 6..15）。
+@ bytes 0..23（row0..5）是血条框装饰（00/00/66/77/33/22），引擎不写；
+@ 原版由这段循环在 Rendering 之后补写，因此不能整段跳过，否则旧名字
+@ 残影留在 row0..5，屏上表现为名字重影/加粗。
 @
-@ 修法：在 0x08042536 处跳过整个第一段（0x2B 覆盖），直接到 0x080425A8
-@ 的第二段（EWRAM → VRAM 拷贝）—— 那一段是我们需要的。
+@ 原版循环不能原样执行：
+@   · 中文 F7 00 hi lo 被当 4 个独立字节 → 1 汉字吃掉 4 次 i++
+@   · 3 汉字 = 12 次 >> 上限 7；r8=len-6 还会越出 0x180 名字区
+@   · 逐字节选元素时，hi/lo 落进 0x37..0x4F 等区间会选中 0x2C/0x2D
+@
+@ 本 hook 只写 elem 0x2B 的前 24B（row0..5）到 0..6 号单元，
+@ 保留 bytes 24..31（row6..7）给引擎字形；尾部空白单元随后由
+@ hook C/D 的 _Healthbox_BlankCells 用完整 64B 覆盖。
 @
 @ ── 为什么不用 0x08042430（GetMonData）────────────────────────────────
 @ 0x0804242E `mov r2, sp` 的 sp 是 sub_80451A0 的局部 nickname[10]
@@ -97,17 +102,61 @@ _Nick_bx_r3:
     .size MonName_HealthboxCopy_Hook, .-MonName_HealthboxCopy_Hook
 
 
-@ ── hook B：0x08042536  跳过 0x2B 日文字模覆盖段 ───────────────────────
+@ ── hook B：0x08042536  血条名字缓冲 up 片装饰写入 ─────────────────────
 @ 进入：r8 = 循环次数（len-6），r6 = EWRAM tile 缓冲基址，r4 = 名字串
-@ 任务：直接跳到 0x080425A8（第二段 EWRAM→VRAM 拷贝）
+@ 任务：给 7 个 64B 单元的 up 片前 24B 写 elem 0x2B 装饰，然后跳到
+@       0x080425A9（第二段 EWRAM→VRAM 拷贝）。
 @
-@ 为什么能整体跳过：0x08042536..0x080425A6 整段只做「把 elem 0x2B 写进
-@ EWRAM 缓冲」，没有任何后续依赖的副作用（r5/r7 只在本段内用）。
-@ 0x080425A8 起读 r4(名字串)/sl(战斗槽)/sp+12，这些在 0x08042536 前已就绪。
+@ ── 原版 0x08042536..0x080425A6（实测反汇编）──────────────────────────
+@   r5 = 3，r7 = 0
+@   while (r7 < r8):
+@     c = gDisplayedStringBattle[r5]
+@     elem = 0x2C (0x37..0x4A / 0x87..0x9A)
+@          | 0x2D (0x4B..0x4F / 0x9B..0x9F)
+@          | 0x2B (其它)
+@     r0 = GetHealthboxElementGfxPtr(elem)   @ 0x08040EF8
+@     CpuSet(r0, r6 + (r7 << 6), 0x04000008) @ 拷 32B 到 up 片
+@     r7++，r5++
+@   即：只写每个单元的 up 片，dn 片（字形）不碰。
+@
+@ ── 为什么不能原样执行 ─────────────────────────────────────────────────
+@   1) r8 = StringLength(gDSB) - 6 是**字节数**；中文 3 字名 = 14，
+@      会写 14 个单元（896B），越出本血条的 0x180 名字区。
+@   2) 对中文 F7 00 hi lo 逐字节选元素，hi/lo 落在 0x37..0x4F 等区间时
+@      会选中 0x2C/0x2D 字形元素，而不是 0x2B 装饰。
+@   3) 本引擎（buffered 分支）已经把中文画进每个单元的 bytes 24..63
+@      （Small 字形 ink 行 6..15）；若在渲染之后再写满 32B 装饰，
+@      会把字形顶部两行（bytes 24..31）盖成 0x22。
+@
+@ ── 本 hook 做法 ───────────────────────────────────────────────────────
+@   固定给 0..6 号单元写 elem 0x2B 的前 24B（row0..5：00/00/66/77/33/22），
+@   保留 bytes 24..31（row6..7，引擎字形区）。
+@   这与旧渲染器「先写 32B 装饰、再叠 row6..15 字形」的最终字节完全一致；
+@   尾部空白单元随后由 hook C/D 的 _Healthbox_BlankCells 用完整 64B 覆盖。
     .global MonName_HealthboxCopy_SkipTiler_Hook
     .thumb_func
     .type MonName_HealthboxCopy_SkipTiler_Hook, %function
 MonName_HealthboxCopy_SkipTiler_Hook:
+    ldr  r3, =_Healthbox_BlankCell  @ 前 24B 即 elem 0x2B 的 row0..5
+    movs r0, #0                     @ cell index 0..6
+_HB_Decor_cell:
+    lsls r1, r0, #6
+    adds r1, r6, r1                 @ dst = r6 + i*64
+    ldr  r2, [r3, #0]
+    str  r2, [r1, #0]
+    ldr  r2, [r3, #4]
+    str  r2, [r1, #4]
+    ldr  r2, [r3, #8]
+    str  r2, [r1, #8]
+    ldr  r2, [r3, #12]
+    str  r2, [r1, #12]
+    ldr  r2, [r3, #16]
+    str  r2, [r1, #16]
+    ldr  r2, [r3, #20]
+    str  r2, [r1, #20]
+    adds r0, #1
+    cmp  r0, #7
+    blt  _HB_Decor_cell
     ldr  r3, =0x080425A9            @ ★ |1，第二段入口
     bx   r3
     .align 2

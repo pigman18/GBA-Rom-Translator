@@ -47,4 +47,4 @@ PartyName_AdjustX equ 0x088024b0
 BoxPanel_Name_Entry equ 0x088005bc
 BoxPanel_Row4_Buf equ 0x088005dc
 TextTile_InjectEnd equ 0x08800a80
-PokeNav_SearchListRowText_Inject equ 0x08804944
+PokeNav_SearchListRowText_Inject equ 0x08804924

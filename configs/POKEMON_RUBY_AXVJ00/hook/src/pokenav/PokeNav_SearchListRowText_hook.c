@@ -54,7 +54,7 @@
 #include "text_tile.h"
 
 #define ROW_BUF_LIMIT 64u
-#define NAME_FIELD_PX 48u
+#define NAME_FIELD_PX 72u
 /* 空白字模 F7 00 01 F8：协议 F7 00 hi lo，hi=0x01 → gidx = 0*256 + 0xF8 = 248。
  * 字库第 248 槽实测 128B 全 0，绘制结果为纯背景色（真正清掉该格旧字）。
  * 注意 hi 是第 3 字节（BLANK_GLYPH_2）；第 2 字节必须保持 0x00，否则引擎
@@ -64,20 +64,23 @@
 #define BLANK_GLYPH_2 0x01u
 #define BLANK_GLYPH_3 0xF8u
 
-/* 本界面专属池与行布局：由界面 hook 指定，引擎不内置。 */
+/* 本界面专属池与行布局：由界面 hook 指定，引擎不内置。
+ *
+ * 名字起点保持原版（left=13，名字 tx14 起）；把名字字段统一补到 72px，
+ * 性别/斜杠/Lv 整体右移三列，避开五字名（60px）的溢出：
+ *   名字+补位 tx14..22、性别 tx23、斜杠 tx24（共用）、Lv 图标 tx25、数字 tx26/tx27。
+ * 原版行尾 0x080EBCF6..0x080EBD10 会用 CpuSet 把固定模板写到 x=(原版 #22)，
+ * 由 patches/search_row_tail.asm 改到 #25，跟随后移的字段。
+ * 短名补位只用 12px 空白字模（F7 00 01 F8）：24/36/48/60px 都能补到 72px，
+ * 且性别始终落在 phase=0 的 tx23。 */
 #define SL_ROWS_MAX     16u      /* 32 个 tile 行 / 每行 2 个 */
-#define SL_ROW_TILES    16u      /* 每行 8 个 tile 对（上片+下片） */
-#define SL_SEG_A        0x200u   /* 行 0..7   */
-#define SL_SEG_B        0x320u   /* 行 8..13  */
-#define SL_SEG_C        0x390u   /* 行 14..15 */
-#define SL_SEG_A_ROWS   8u
-#define SL_SEG_B_ROWS   6u
-#define SL_SHARED_BASE  0x2FDu   /* 各行相同的斜杠 */
+#define SL_ROW_TILES    24u      /* 每行 12 个 tile 对（上片+下片） */
+#define SL_SHARED_BASE  0x230u   /* 各行相同的斜杠（x24，已预留） */
 #define SL_COL0         14u      /* 名字首列（行首空格占 left=13，不画字模） */
-/* tx14..19 名字 + tx20 性别 + tx23 等级：各行内容不同，按行分配。
- * tx21 斜杠各行相同，共用。tx22 是游戏自己的固定面板格，不分配。 */
-#define SL_ROW_MASK     0x027Fu  /* bit0..6 = tx14..20（名字 6 列 + 性别），bit9 = tx23（等级） */
-#define SL_SHARED_MASK  0x0080u  /* bit7 = tx21 */
+/* 名字+补位 tx14..22（bit0..8）、性别 tx23（bit9）、数字 tx26/tx27（bit12/13）；
+ * 斜杠 tx24 共用（bit10），Lv 图标 tx25 由原版模板绘制，不进池。 */
+#define SL_ROW_MASK     0x33FFu
+#define SL_SHARED_MASK  0x0400u
 
 void PokeNav_SearchListRowText_Hook_C(uint8_t *buf)
 {
@@ -126,17 +129,14 @@ void PokeNav_SearchListRowText_Hook_C(uint8_t *buf)
     for (i = 0u; name_start + i < p; ++i)
         tmp[ti++] = name_start[i];
 
+    /* 统一补到 72px，只用 12px 空白字模：2/3/4/5 字分别补 4/3/2/1 个，
+     * 性别固定落在 tx23（phase=0）。 */
     while (width < NAME_FIELD_PX) {
-        if (NAME_FIELD_PX - width >= 12u) {
-            tmp[ti++] = BLANK_GLYPH_0;
-            tmp[ti++] = BLANK_GLYPH_1;
-            tmp[ti++] = BLANK_GLYPH_2;
-            tmp[ti++] = BLANK_GLYPH_3;
-            width += 12u;
-        } else {
-            tmp[ti++] = 0x00u;
-            width += 8u;
-        }
+        tmp[ti++] = BLANK_GLYPH_0;
+        tmp[ti++] = BLANK_GLYPH_1;
+        tmp[ti++] = BLANK_GLYPH_2;
+        tmp[ti++] = BLANK_GLYPH_3;
+        width += 12u;
     }
 
     /* 跳过原来的 1 字节分隔空格，从 FC05 尾巴开始拷。 */
@@ -156,14 +156,10 @@ void PokeNav_SearchListRowText_Hook_C(uint8_t *buf)
 
 /* 每行的 tile 对起始地址（上片 t / 下片 t+1）。索引 = 行序号 0..15。 */
 static const uint16_t sRowBase[SL_ROWS_MAX] = {
-    SL_SEG_A + 0u * SL_ROW_TILES,  SL_SEG_A + 1u * SL_ROW_TILES,
-    SL_SEG_A + 2u * SL_ROW_TILES,  SL_SEG_A + 3u * SL_ROW_TILES,
-    SL_SEG_A + 4u * SL_ROW_TILES,  SL_SEG_A + 5u * SL_ROW_TILES,
-    SL_SEG_A + 6u * SL_ROW_TILES,  SL_SEG_A + 7u * SL_ROW_TILES,
-    SL_SEG_B + 0u * SL_ROW_TILES,  SL_SEG_B + 1u * SL_ROW_TILES,
-    SL_SEG_B + 2u * SL_ROW_TILES,  SL_SEG_B + 3u * SL_ROW_TILES,
-    SL_SEG_B + 4u * SL_ROW_TILES,  SL_SEG_B + 5u * SL_ROW_TILES,
-    SL_SEG_C + 0u * SL_ROW_TILES,  SL_SEG_C + 1u * SL_ROW_TILES,
+    0x200u, 0x218u, 0x25Fu,
+    0x286u, 0x29Eu, 0x2B6u, 0x2CEu, 0x2E6u,
+    0x320u, 0x338u, 0x350u, 0x368u,
+    0x389u, 0x3A1u, 0x3B9u, 0x3D1u,
 };
 
 /* 按本行的 top 开启注入式落址。

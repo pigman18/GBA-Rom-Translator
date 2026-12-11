@@ -21,7 +21,8 @@
     "probe_nav_search_menu.sav": "2026-12-08 复制自主存档 roms/outputs/POKEMON_RUBY_AXVJ00_translated.sav（SHA 566fa985…）；用于领航员 状态→查找→帅气 结果列表布局取证/验收。",
     "_probe_nav_map_safari": "2026-12-08 新增场景：领航员地图放大视图，从水静市逐格移动到 121 号道路/Safari Zone，验收地标名「狩猎地带入口」；复用 nav_full.sav。",
     "summary_status_icons.sav": "2026-12-10 复制自 summary_type_icons.sav（SHA d920fb69…，火焰鸡队伍 6 只全员存活，队长麻痹）。用于状态图标多状态场景；状态由场景运行时写 gPlayerParty+0x50。",
-    "summary_pokerus.sav": "2026-12-11 由 summary_status_icons.sav 派生（scripts/saves/set_pokerus.py：slot0 火焰鸡 Misc.pokerus=0x11、明文 status 清零、checkword D9CA→D9DB）。用于摘要页宝可病毒图标验收。"
+    "summary_pokerus.sav": "2026-12-11 由 summary_status_icons.sav 派生（scripts/saves/set_pokerus.py：slot0 火焰鸡 Misc.pokerus=0x11、明文 status 清零、checkword D9CA→D9DB）。用于摘要页宝可病毒图标验收。",
+    "bug53_dex_deoxys.sav": "2026-12-11 由 dex.sav 派生（scripts/saves/set_dex_flags.py：全国图鉴 No.386 代欧奇希斯 owned+seen，SB2 owned/seen 与 SB1 dexSeen2/dexSeen3 四组同步）。用于 BUG-53 分类名验收。"
   },
   "scenes": {
     "selfcheck": "selfcheck.sav",
@@ -38,6 +39,7 @@
     "dex": "dex.sav",
     "dex_area": "dex_area.sav",
     "bug52_dex_cry_name": "dex.sav",
+    "bug53_dex_deoxys": "bug53_dex_deoxys.sav",
     "pokemon_menu": "pokemon_menu.sav",
     "trainer_card": "trainer_card.sav",
     "navigator": "navigator.sav",

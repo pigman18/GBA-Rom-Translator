@@ -2710,3 +2710,88 @@ page2「威力/命中」框已在 col0（x0），两页不一致。用户要求�
 `patches/pokedex.asm` 的 [P24]（`0x0808ADB2` beq→nop）已被 [P27] 整函数
 替换覆盖，落在旧函数体内，全 ROM 外部零跳转、零字面量引用（静态验证）。
 已删除并写入说明；删除后三场景逐像素 0 差异。
+
+## 四十七、BUG-53 图鉴详情页代欧奇希斯分类名乱码；身高/体重标签未汉化（2026-12-11 A 项已修，B 项未修）
+
+### 现象（用户 mGBA 截图）
+
+- 图鉴详情 No.386 代欧奇希斯：名字下方分类行显示 `かくがくがく…` 乱码；
+  同位置 No.385 基拉祈为 `祈愿宝可梦`（分类 `ねがいごと` + 后缀「宝可梦」）。
+- 同页 `たかさ` / `おもさ` 标签仍为日文，数值 `1.7m` / `60.8kg` 正常。
+  该标签问题不限于代欧奇希斯，所有图鉴详情页同位置都是日文。
+- 用户截图首报；A 项已补 bot 复现场景，见下方验证。
+
+### A. 代欧奇希斯分类名乱码（静态定位 + 已修）
+
+**配置与表几何（实测）**
+
+- `texts.json` 的 `图鉴分类名`：`start=0x38474C`、`end=0x387183`、
+  `entry_size=28`、`name_offset=0`，配置为 386 条（index 0..385）。
+- 原版表实际是 387 条（index 0..386）：
+  - index 0 `0x0838474C` = `みかくにん`（物种 0 占位）；
+  - index 1 = `たね`（妙蛙种子）；
+  - index 385 `0x08387168` = `ねがいごと`（基拉祈）；
+  - index 386 `0x08387184` = `DNA`（代欧奇希斯，原始字节 `be c8 bb 00`）。
+- `end=0x387183` 是 index 385 的最后一字节；index 386 没有被译表收进来。
+
+**修复前产物字节（实测）**
+
+- `roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`：
+  - index 385 名字槽已折成指针：`e8 ba ec 09 ff 00`；
+  - index 386 仍是 `be c8 bb 00`，未改写。
+- 两个分类名绘制点已改成解引用名字槽：
+  - `0x0808C1D8`：`00 19`（`adds r0,r0,r4`）→ `20 58`（`ldr r0,[r0,r4]`）；
+  - `0x0808D594`：`28 1c`（`adds r0,r5,#0`）→ `28 68`（`ldr r0,[r5]`）；
+  - 两个字面量 `0x0808C244` / `0x0808D5E4` 仍为 `0x0838474C`。
+- 按当前补丁语义，index 386 会把 `be c8 bb 00` 当 u32 指针
+  `0x00BBC8BE` 读取；该值不是 ROM 指针。修复前未动态验证，
+  与截图的分类行乱码对应；修复后画面见下方验证。
+
+**修法（2026-12-11，已实施）**
+
+- `texts.json` 的 `图鉴分类名` `end` 由 `0x387183` 改为 `0x38719F`
+  （`0x38719F - 0x38474C + 1 = 387 × 28`），并补入 index 386 的 `DNA`
+  条目（`0x08387184`，原始字节 `be c8 bb 00 00 00`）。
+- `UnusedPrintMonName_hook.c` 的宽度计算由「只数 F7 汉字 ×12px」改为
+  `category_width_px()`：F7 汉字 12px、PCS/半角 8px。这样 `DNA`（3×8px）
+  与后缀 3 个汉字共 60px，补 2 个空白字模，与基拉祈等 2 字分类同宽。
+- 产物重建：`roms/outputs/POKEMON_RUBY_AXVJ00_translated.gba`
+  SHA256 `e894327c6e73f13da8daf642253518392f320e7722422c0c716e80cb29c3b52e`。
+- 旧表 index 386 名字槽已折成指针 `f8 ba ec 09 ff 00`；新表 index 386
+  字符串为 `be c8 bb 00`（`DNA`）。
+
+**验证（2026-12-11，bot）**
+
+- 场景 `bug53_dex_deoxys`（存档 `bug53_dex_deoxys.sav`，由 dex.sav 派生，
+  No.386 owned+seen；`bot/scenes/.../bug53_dex_deoxys.lua`）。
+- `20261211T235219_661771` 帧 015：translated `DNA宝可梦`，origin
+  `DNAポケモン`；分类行 005–015 逐帧裁图，006–015 与前一帧像素差均为 0。
+- 回归 `dex/20261211T235356_563577` 181 帧，与 BUG-52 基线
+  `dex/20261211T193224_481522` 两侧逐帧 0 像素差；
+  `dex_area/20261211T235600_179799` 184 帧与基线
+  `20261211T193321_709453` 两侧同样 0 像素差。
+- 静态验收 `verify_output_rom.py`：仅既有 4 项 FAIL（P03×3 / Small ink）。
+- 新增：`scripts/saves/set_dex_flags.py`、`bot/scenes/POKEMON_RUBY_AXVJ00/
+  bug53_dex_deoxys.lua`、`bot/scenes/POKEMON_RUBY_AXVJ00/saves/
+  bug53_dex_deoxys.sav`（已登记 `scene_saves.json`）。
+
+### B. 身高/体重标签未汉化（已确认非文本路径）
+
+- `tools/pokeruby/src/pokedex.c` 的 `Task_InitPageScreenMultistep` case 4
+  只打印数值：`sub_8091458(height, 16, 7)`、`sub_8091564(weight, 16, 9)`；
+  分类名在 left=16 打印。屏幕上的 `たかさ` / `おもさ` 标签不在任何文本
+  打印调用里。
+- 同一函数 case 1 把 `gPokedexMenu_Gfx` 解压到 VRAM；标签属于该 BG 的
+  预渲染 tile/tilemap，不是 `PrintNextChar` 或 `texts.json` 能覆盖的文本。
+- 近期 `dacea16` 已用 BG tileset `0x0837C0D4` 汉化图鉴标题/页签；
+  身高/体重标签需要单独定位所属 BG tileset 与 tile 号，再走
+  `tiles_patcher export → PNG → import`（或同等 BG tile patch）流程。
+- 具体 tileset/tile 号待定位；**本项未修**。
+
+### 证据等级与状态
+
+| 项 | 证据等级 | 状态 |
+|---|---|---|
+| A 分类名条目被 `end` 截掉 | 静态（配置几何 + 原版/产物字节）+ 用户截图 | ✅ 已修并 bot 验证 |
+| A 乱码的直接打印字节 | 静态推断（`0x00BBC8BE`）+ 修复后画面 | ✅ 已消除 |
+| B 标签非文本路径 | 静态（pokeruby 源码打印调用） | 未修；tile 号待定位 |

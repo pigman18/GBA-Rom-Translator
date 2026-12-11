@@ -42,20 +42,25 @@ static unsigned append_stream(uint8_t *out, unsigned i,
     return i;
 }
 
-static unsigned count_cjk(const uint8_t *stream)
+/* 分类名实际像素宽：F7 汉字 12px；PCS/半角（如代欧奇希斯的 `DNA`）8px。
+ * 旧实现只数 F7 汉字，ASCII 分类会被当成 0 字而多补 3 个空白。
+ * ARCH: 根因=UnusedPrintMonName_hook 把分类名一律按 12px/字计算; 已修根因=按实际字形宽度（F7 12px、其余 8px）计算
+ */
+static unsigned category_width_px(const uint8_t *stream)
 {
     const uint8_t *q = stream;
-    unsigned n = 0;
+    unsigned px = 0;
 
     while (q && *q != 0xFF && *q != 0x00) {
         if (*q == 0xF7u && q[1] == 0x00u) {
-            n++;
+            px += CHS_GLYPH_ADVANCE_PX;
             q += 4;
         } else {
+            px += 8u;
             q++;
         }
     }
-    return n;
+    return px;
 }
 
 static const uint8_t k_suffix[] = {
@@ -70,11 +75,10 @@ void UnusedPrintMonName_hook_C(const uint8_t *name,
 {
     uint8_t out[OUT_MAX];
     unsigned i = 0;
-    unsigned ncat;
     int body_px, pad_px, nsp, k;
 
-    ncat = count_cjk(name);
-    body_px = (int)CHS_GLYPH_ADVANCE_PX * (int)(ncat + 3u);
+    body_px = (int)category_width_px(name)
+            + (int)(CHS_GLYPH_ADVANCE_PX * 3u);
     pad_px = PLACEHOLDER_PX - body_px;
     if (pad_px < 0)
         pad_px = 0;

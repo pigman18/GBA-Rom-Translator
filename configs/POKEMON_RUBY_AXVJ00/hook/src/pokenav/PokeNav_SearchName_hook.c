@@ -1,20 +1,13 @@
 /* PokeNav_SearchName_hook.c — 领航员「状态 → 查找」列表/详情名字接入
  *
+ * ARCH: 根因=0x080EF614 第一行按字节定字段 / 0x080EF9F4+0x080EF5BC 第二行缓冲; 用户已确认=按12文档改，第二行走游戏填充 0x080EF5BC，第一行2~4字回48px、5字单独60px
+ *
  * 需求（用户 2026-12-08）：
  *   列表行：昵称（未改名 → 中文种族名，改名 → 昵称）。
  *   详情：第一行昵称/种族名走同一套；第二行原版是盒子名「ボックスN」，
  *         这里改成中文种族名。
- *   只接名字，不动列表/详情的排版、字号、性别/等级位置。
- *
- * 参考现有接入点：
- *   - src/common/MonName.c 的 MonName_ForDisplay(species, nickname)
- *     （未改名→中文表，改名→昵称，只读不写存档）。
- *   - 摘要/盒子/队伍等处的名字 hook 都直接查这张中文表。
  *
  * 名字构造：pokeruby sub_80F6514（JP 0x080EF614），列表与详情共用。
- *   0x080EF680  GetMonData(NICKNAME) → dest
- *   0x080EF686  StringGetEnd10(dest)
- *   0x080EF692  GetMonData(SPECIES) → r0
  *   0x080EF696  lsls r0,#16 / lsrs r6,r0,#16   ← 本 hook 在此接管
  *   r6 = species，sb(r9) = dest。entry.s 重放两条移位后调用本文件，
  *   把 dest 里的昵称换成 MonName_ForDisplay 结果，然后回 0x080EF69A。
@@ -22,20 +15,26 @@
  * 详情第二行：JP 0x080EB428 是查找详情绘制函数，r4 = 行索引（0..2）。
  *   0x080EB488 原版 bl Menu_PrintText(unk88E9[index], 13, 3)；
  *   0x080EB478..0x080EB486 先算 unk88E9[index] 缓冲。
- *   本 hook 直接改用 unkD1D6[index]（sub_80F4824 写入的当前行 species），
- *   查 MonName_ForDisplay(species, NULL) 后打印；species 无效时回落原缓冲。
- *   只替换打印源，不改 unk88E9，也不碰列表/盒子数据。
+ *   游戏自己的构造器 0x080EF9F4 用 0x080EF5BC 把盒子名填进这个缓冲
+ *   （参数 8 字节）。本 hook 改用当前行 species 的中文名，并仍调用
+ *   0x080EF5BC 填进同一个缓冲，再让原版 Menu_PrintText 打印。
+ *   补位/清尾由游戏自己的填充函数完成，不在本文件重写。
  *
- * 已知不在本补丁范围：
- *   列表行 12px 中文名与 8px 性别/等级的列位置（原版 FC 13 CLEAR_TO
- *   对齐未被本引擎实现）有文字替换/叠字现象；这是布局层问题，需单独补丁。
+ * 详情第一行（名字+性别+Lv）：游戏原字段是「名字+分隔 = 48px」
+ *   （2~4 字中文补到 48px；固定图标 x21、数字 tx22..24 与 origin 同列）。
+ *   5 字名 60px 超过该字段，单独处理：尾部改用字体自带 {Lv} 字形
+ *   （charmap 0x34），关闭固定图标；1~2 位等级仍在右边框 tx26 之前。
  *
  * 只读：不写回 mon/存档，不改 PrintNextChar，不换字号。
+ * 英文/日文昵称保持游戏原逻辑（长昵称的字段宽度是单独边界，不在本补丁内）。
  */
 #include "game.h"
 
 typedef void (*PokeNav_PrintTextFn)(const uint8_t *text, uint32_t left,
                                     uint32_t top);
+/* 游戏自己的第二行填充：0x080EF5BC(dest, src, len)
+ * 逐字节拷贝到 FF，然后把 dest 补到 len 字节（0x00 空格），末尾写 FF。 */
+typedef void (*PokeNav_FillFn)(uint8_t *dest, const uint8_t *src, uint16_t len);
 
 /* gPokenavStructPtr：0x083B4BAC 存的是结构体基址。 */
 #define POKENAV_BLK (*(uint8_t *const *)(uintptr_t)ADDR_POKENAV_BLK_PTR)
@@ -47,39 +46,30 @@ typedef void (*PokeNav_PrintTextFn)(const uint8_t *text, uint32_t left,
 /* 详情第二行打印位置（与原版 Menu_PrintText(..., 13, 3) 一致）。 */
 #define DETAIL_LINE_LEFT 13u
 #define DETAIL_LINE_TOP  3u
+#define DETAIL_LINE2_FIELD_PX 60u   /* 最长物种名 5 字 × 12px */
+#define DETAIL_LINE2_MAX     48u    /* 物种名字节上限（缓冲 24B，含 FF） */
+#define ADDR_LINE2_FILL 0x080EF5BCu /* 游戏自己的第二行填充函数 */
 
-/* 详情第一行（名字+性别+Lv）：名字字段统一补到 72px。
- *
- * 原版构造器 0x080EF614 按「字节」补位：名字不足 4 字节时补 0x00 到 6 字节
- * （名字+分隔=48px）。中文 F7 名是 4B/字，3/4/5 字分别 36/48/60px：
- *   3 字 → 后段左移 12px，Lv 图标（固定 x21）压到引导空格/数字上；
- *   5 字 → 后段右移 12px，图标压到性别/斜杠上，性别消失、数字被裁。
- * 名字统一补到 72px（12px 空白字模 F7 00 01 F8），性别 tx22、斜杠 tx23、
- * 图标 tx24、数字 tx25 起。数字域只保留实际数字，不再补尾部 0x00：
- * 这些空格会落到 tx26（右边框）/tx27（标记 tab），表现为右上角白框。
- * Lv 图标列不再固定：本 hook 按本行字段宽度算列写入 EWRAM 邮箱，
- * patches/search_detail_tail.asm 的小桩在 0x080EB466 读它替换原版 x21。 */
-#define DETAIL_NAME_FIELD_MIN 48u   /* 原版名字+分隔的固定字段宽度 */
-#define DETAIL_NAME_FIELD_PX  72u   /* 第一行名字字段：72px，图标列 24 */
-#define DETAIL_LINE2_FIELD_PX 60u   /* 第二行物种名最大宽度：5 字 × 12px */
-#define DETAIL_BUF_LIMIT    64u
+/* 详情第一行：原版名字+分隔字段 48px；5 字名单独 60px。 */
+#define DETAIL_FIELD_PX       48u
+#define DETAIL_WIDE_FIELD_PX  60u
+#define DETAIL_SAFE_RIGHT_PX 104u   /* left=13 起、tx26 右边框前的 cursorX */
+#define DETAIL_BUF_LIMIT      64u
 #define DETAIL_BLANK_0 0xF7u
 #define DETAIL_BLANK_1 0x00u
 #define DETAIL_BLANK_2 0x01u
 #define DETAIL_BLANK_3 0xF8u
+#define DETAIL_LV_GLYPH 0x34u       /* charmap: 34={Lv} */
 
 /* 本行固定 Lv 图标应画的 tile 列（绝对列号，窗口 left=13）。
- * 详情绘制函数 0x080EB428 的第一行与两个入口（查找详情 / 队伍详情）共用；
- * 打印 hook 在这里留下本行的列号，patches/search_detail_tail.asm 的
- * 小桩在 0x080EB466 读它替换原版 movs r1,#21。
+ * 2~4 字名用原版 x21；5 字名改用 {Lv} 文本，图标列写 31（屏外）。
+ * patches/search_detail_tail.asm 的小桩在 0x080EB466 读这个字节。
  * 0x0203FC00..0x0203FDFF 已由 text_tile.c 验证恒零；descriptor 用到
- * 0x0203FD04..0x0203FD23，0x0203FD30（图标列）与 0x0203FD40（第二行
- * 物种名补位缓冲）未被占用。 */
+ * 0x0203FD04..0x0203FD23，本字节 0x0203FD30 未被占用。 */
 #define DETAIL_ICON_COL_ADDR 0x0203FD30u
 #define DETAIL_ICON_COL_DEFAULT 21u
+#define DETAIL_ICON_COL_OFF 31u
 #define DETAIL_LINE_LEFT_TILE 13u
-#define DETAIL_LINE2_BUF_ADDR 0x0203FD40u
-#define DETAIL_LINE2_MAX     48u
 
 /* 名字缓冲 unk8829[3][64]；最多拷 48B，留足 5 字 F7 名 + FF。 */
 #define SEARCH_NAME_MAX 48u
@@ -128,31 +118,26 @@ void PokeNav_SearchDetailLine_Hook_C(uint32_t index, const uint8_t *fallback)
         disp = fallback;
 
     if (disp) {
-        /* 第二行是物种名（F7 中文）。返回列表或用方向键切换条目时，
-         * 上一只更长的物种名尾部会残留（穿山王 → 穿山王子）。把名字补到
-         * 60px（5 字，最长物种名）再打印，空白字模清掉旧字符。
-         * 缓冲放 EWRAM：game.bin 的 C 静态在 ROM，写入无效。 */
-        if (disp[0] == DETAIL_BLANK_0 && disp[1] == 0x00u
-            && GetStringWidth(disp, DETAIL_LINE2_MAX) <= DETAIL_LINE2_FIELD_PX) {
-            uint8_t *buf = (uint8_t *)(uintptr_t)DETAIL_LINE2_BUF_ADDR;
+        /* 第二行：把中文种族名交给游戏自己的填充函数 0x080EF5BC，
+         * 填进游戏自己的 unk88E9[index] 缓冲并补到 60px。返回列表或
+         * 方向键切换时，旧名字尾部由这个游戏缓冲的空格清掉。 */
+        if (disp[0] == DETAIL_BLANK_0 && disp[1] == 0x00u && fallback) {
             unsigned width = GetStringWidth(disp, DETAIL_LINE2_MAX);
-            unsigned ti = 0u;
-            unsigned i;
+            unsigned bytes = 0u;
 
-            for (i = 0u; i < DETAIL_LINE2_MAX && disp[i] != 0xFFu; ++i)
-                buf[ti++] = disp[i];
-            if (disp[i] == 0xFFu) {
-                while (width < DETAIL_LINE2_FIELD_PX) {
-                    buf[ti++] = DETAIL_BLANK_0;
-                    buf[ti++] = DETAIL_BLANK_1;
-                    buf[ti++] = DETAIL_BLANK_2;
-                    buf[ti++] = DETAIL_BLANK_3;
-                    width += 12u;
+            while (bytes < DETAIL_LINE2_MAX && disp[bytes] != 0xFFu)
+                ++bytes;
+            if (disp[bytes] == 0xFFu && width <= DETAIL_LINE2_FIELD_PX) {
+                /* 填充长度 = 名字字节 + 缺口/8（游戏函数补 0x00 空格）。 */
+                unsigned fill = bytes
+                    + ((DETAIL_LINE2_FIELD_PX - width + 7u) >> 3);
+                if (fill <= DETAIL_LINE2_MAX) {
+                    ((PokeNav_FillFn)(ADDR_LINE2_FILL | 1u))(
+                        (uint8_t *)(uintptr_t)fallback, disp, (uint16_t)fill);
+                    ((PokeNav_PrintTextFn)(ADDR_MENU_PRINT_TEXT | 1u))(
+                        fallback, DETAIL_LINE_LEFT, DETAIL_LINE_TOP);
+                    return;
                 }
-                buf[ti++] = 0xFFu;
-                ((PokeNav_PrintTextFn)(ADDR_MENU_PRINT_TEXT | 1u))(
-                    buf, DETAIL_LINE_LEFT, DETAIL_LINE_TOP);
-                return;
             }
         }
 
@@ -162,15 +147,20 @@ void PokeNav_SearchDetailLine_Hook_C(uint32_t index, const uint8_t *fallback)
 }
 
 /* entry.s 在 0x080EB442（原版 bl Menu_PrintText(unk882D[index],13,1)）调用：
- *   r0 = buf。只重建「以 F7 中文名开头」的行；英文/日文昵称保持原逻辑。
+ *   r0 = buf。只接「以 F7 中文名开头」的行；英文/日文昵称走游戏原逻辑。
  *
  * 缓冲格式（构造器 0x080EF614）：
  *   name... 00 FC05 性别 FC05 02 BA 00 数字0..3 00 00 FF
- * 说明：0x00 是分隔/空格；FC05 改调色板；性别为 0B B5/0C B6；BA 是斜杠；
- * 数字域固定 5 字节（引导空格 + 3 位 + 1 尾空格）。
+ *   0x00 是分隔/空格；FC05 改调色板；性别 0B B5/0C B6；BA 是斜杠；
+ *   数字域固定 5 字节（引导空格 + 3 位 + 1 尾空格）。
  *
- * 幂等：每次打印前都可能再次经过这里；先剥掉上一次补的末尾空白字模
- * （F7 00 01 F8，gidx 248 字库全 0 槽，真实名字不会用它），再按宽度重补。 */
+ * 2~4 字（24/36/48px）：补到游戏原字段 48px，保留原样尾巴（含数字域
+ *   清格空格）；固定图标原版 x21，数字 tx22..24，右边框 tx26 之前。
+ * 5 字（60px）：不补名字；尾巴的引导空格换成字体 {Lv}，固定图标移出
+ *   屏外；只保留能放进 tx25 之前的数字/空格，1~2 位等级不碰右边框。
+ *
+ * 幂等：先剥掉上一次补的末尾空白字模（F7 00 01 F8，gidx 248 字库全 0
+ * 槽，真实名字不会用它），再按同一字段重排。 */
 void PokeNav_SearchDetailName_Hook_C(uint8_t *buf)
 {
     volatile uint8_t *icon_col =
@@ -211,12 +201,11 @@ void PokeNav_SearchDetailName_Hook_C(uint8_t *buf)
         return;                        /* 空行/蛋：图标保持原版列 */
 
     if (buf[0] != DETAIL_BLANK_0 || buf[1] != 0x00u) {
-        /* 英文/日文昵称：不重排名字，按原字段宽度（名字+补位+分隔，均 8px）
-         * 算固定图标列。48px 字段（5 字节名）保持原版 x21 与尾部清格；
-         * 更长的名字按实际宽度右移，并把数字域尾部 0x00 全部去掉，
-         * 避免空格落到 tx26/27 的边框/标记 tab。 */
+        /* 英文/日文昵称：不改名字，按游戏原字段宽度算固定图标列；
+         * 字段 >48px 时数字域尾部空格会落到右边框，去掉尾部 0x00。
+         * 长昵称的字段宽度是单独边界，这里只保证图标跟随字段。 */
         width = GetStringWidth(buf, (uint32_t)(suffix - buf));
-        if (width > DETAIL_NAME_FIELD_MIN) {
+        if (width > DETAIL_FIELD_PX) {
             uint8_t *ff = (uint8_t *)suffix;
 
             while (ff < buf + DETAIL_BUF_LIMIT && *ff != 0xFFu)
@@ -247,19 +236,39 @@ void PokeNav_SearchDetailName_Hook_C(uint8_t *buf)
     for (i = 0u; i < name_bytes; ++i)
         tmp[ti++] = name_start[i];
 
-    /* 统一补到 72px：2/3/4/5 字分别补 4/3/2/1 个 12px 空白字模，
-     * 性别固定在 tx22、图标 tx24（8 对齐）。 */
-    while (width < DETAIL_NAME_FIELD_PX) {
-        tmp[ti++] = DETAIL_BLANK_0;
-        tmp[ti++] = DETAIL_BLANK_1;
-        tmp[ti++] = DETAIL_BLANK_2;
-        tmp[ti++] = DETAIL_BLANK_3;
-        width += 12u;
+    if (width <= DETAIL_FIELD_PX) {
+        /* 2~4 字：补到游戏原字段 48px。 */
+        while (width < DETAIL_FIELD_PX) {
+            tmp[ti++] = DETAIL_BLANK_0;
+            tmp[ti++] = DETAIL_BLANK_1;
+            tmp[ti++] = DETAIL_BLANK_2;
+            tmp[ti++] = DETAIL_BLANK_3;
+            width += 12u;
+        }
+
+        /* 保留游戏尾巴（引导空格 + 数字 + 清格空格）。 */
+        for (i = 0u; suffix + i < buf + DETAIL_BUF_LIMIT
+                    && ti + 1u < DETAIL_BUF_LIMIT; ++i) {
+            uint8_t c = suffix[i];
+
+            tmp[ti++] = c;
+            if (c == 0xFFu)
+                break;
+        }
+        if (ti == 0u || tmp[ti - 1u] != 0xFFu) {
+            if (ti < DETAIL_BUF_LIMIT)
+                tmp[ti++] = 0xFFu;
+        }
+
+        for (i = 0u; i < ti; ++i)
+            buf[i] = tmp[i];
+        *icon_col = DETAIL_ICON_COL_DEFAULT;
+        return;
     }
 
-    /* 跳过原 0x00 分隔，从 FC05 尾巴开始拷到 FF。 */
-    for (i = 0u; suffix + i < buf + DETAIL_BUF_LIMIT && ti + 1u < DETAIL_BUF_LIMIT;
-         ++i) {
+    /* 5 字（及以上）：名字 60px，尾巴用字体 {Lv}，固定图标移出屏外。 */
+    for (i = 0u; suffix + i < buf + DETAIL_BUF_LIMIT
+                && ti + 1u < DETAIL_BUF_LIMIT; ++i) {
         uint8_t c = suffix[i];
 
         tmp[ti++] = c;
@@ -271,22 +280,41 @@ void PokeNav_SearchDetailName_Hook_C(uint8_t *buf)
             tmp[ti++] = 0xFFu;
     }
 
-    /* 字段 >48px 时数字域尾部空格会落到 tx26（右边框）/tx27（标记 tab），
-     * 表现为右上角白框；只保留实际数字，不再补尾部 0x00。
-     * 字段 48px 时尾部空格在 tx23..25，是原版清数字的安全区，保留。 */
-    if (width > DETAIL_NAME_FIELD_MIN) {
-        while (ti >= 3u && tmp[ti - 1u] == 0xFFu && tmp[ti - 2u] == 0x00u) {
-            tmp[ti - 2u] = 0xFFu;
-            --ti;
+    /* 把斜杠后的引导空格换成 {Lv}；尾巴格式见文件头。 */
+    {
+        unsigned lv = 0u;
+        unsigned ff;
+
+        for (i = 0u; i + 4u < ti; ++i) {
+            if (tmp[i] == 0xFCu && tmp[i + 1u] == 0x05u
+                && tmp[i + 2u] == 0x02u && tmp[i + 3u] == 0xBAu
+                && tmp[i + 4u] == 0x00u) {
+                tmp[i + 4u] = DETAIL_LV_GLYPH;
+                lv = i + 4u;
+                break;
+            }
+        }
+        if (lv) {
+            /* 数字区只保留 tx25 之前的字节；尾部 0x00 不写，避免
+             * 空白落到 tx26 右边框 / tx27 标记 tab。3 位等级本身
+             * 超过 4px 时保留数字，不截断。 */
+            unsigned max_num = (width + 24u < DETAIL_SAFE_RIGHT_PX)
+                ? ((DETAIL_SAFE_RIGHT_PX - width - 24u) >> 3) : 1u;
+
+            if (max_num < 1u)
+                max_num = 1u;
+            ff = lv + 1u;
+            while (ff < ti && tmp[ff] != 0xFFu)
+                ++ff;
+            while (ff > lv + 1u && (ff - (lv + 1u)) > max_num
+                   && tmp[ff - 1u] == 0x00u) {
+                tmp[ff - 1u] = 0xFFu;
+                --ff;
+            }
         }
     }
 
     for (i = 0u; i < ti; ++i)
         buf[i] = tmp[i];
-
-    /* 图标列 = 名字字段 + 性别 8px + 斜杠 8px，再换成绝对 tile 列。 */
-    width = DETAIL_LINE_LEFT_TILE + ((width + 16u) >> 3);
-    if (width > 31u)
-        width = 31u;
-    *icon_col = (uint8_t)width;
+    *icon_col = DETAIL_ICON_COL_OFF;
 }

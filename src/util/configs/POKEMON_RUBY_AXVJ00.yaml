@@ -1105,6 +1105,12 @@ gdb:
 - name: LZDecompressVram
   address: '0x0800A770'
   description: LZ77 解压到 VRAM（r0=src, r1=dest）
+- name: LZ77VramJP
+  address: '0x081B1298'
+  description: JP BIOS LZ77 解压 wrapper（r0=src, r1=dest）
+  cfg:
+    n: 400
+  default: false
 - name: DrawMapNamePopup
   address: '0x0809F654'
   description: 地图名弹窗绘制入口（无 handler，仅通用日志）

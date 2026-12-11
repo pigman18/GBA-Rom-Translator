@@ -55,6 +55,7 @@
 .include "./patches/party_status_icons.asm"
 .include "./patches/party_back_button.asm"
 .include "./patches/dex_tabs_tiles.asm"
+.include "./patches/dex_info_labels.asm"
 .include "./patches/slots_bottom_bar.asm"
 .include "./patches/bug36_learn_status.asm"
 .include "./patches/bag_pocket_names.asm"

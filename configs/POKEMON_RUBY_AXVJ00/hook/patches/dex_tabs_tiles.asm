@@ -6,9 +6,11 @@
 ;   标题 0x10..0x1E、分布 0x32..0x34/0x42..0x44、叫声→0x3B..0x3D/0x4B..0x4D、
 ;   体型→0x36..0x38/0x46..0x48、B 返回 0x21..0x23/0x24..0x26、
 ;   红胶囊返回 0x5B..0x5D/0x5F,0x2D,0x2E（CN 字形，墨 9→F、阴影 5→2）。
+;   身高/体重 0x50..0x59 + 0xC0/0xC1（NORMAL 12px，由 dex_info_labels.py 写入）。
 ; 其余 tile 与边界/空白 tile 不动（JP==CN）。
-; 原槽 2654B，重压 2590B，原地写入，指针不变。
+; 原槽 2654B，重压 2602B，原地写入，指针不变。
 ; 生成脚本：scripts/tiles/dex_bg_tiles_from_cn.py
+;           scripts/tiles/dex_info_labels.py（身高/体重，必须在其后运行）
 ; =============================================================================
 .org 0x0837C0D4
     .incbin "./assets/dex_tabs_tiles.bin"

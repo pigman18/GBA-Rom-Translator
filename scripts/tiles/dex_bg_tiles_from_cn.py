@@ -15,6 +15,8 @@ CN 版在相同/相邻 tile 号上已有中文，索引体系一致（bg/ink/sha
             （CN 墨 9 / 阴影 5 → JP 墨 F / 阴影 2；背景用 JP 行背景 4/4/6/B）
 
 输出：work/_dex_bg_labels/tiles_idx.bin（0x2000 raw）与 .lz77（lz77_swap）。
+⚠ 覆盖 hook/assets/dex_tabs_tiles.bin 后，必须再跑
+  scripts/tiles/dex_info_labels.py --apply，补身高/体重 tile 与 info page map。
 """
 from __future__ import annotations
 

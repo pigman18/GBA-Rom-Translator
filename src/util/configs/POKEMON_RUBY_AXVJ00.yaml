@@ -472,6 +472,10 @@ gdb:
   cfg:
     n: 400
   default: true
+- name: CardBackEntry
+  address: '0x08800000'
+  description: 文本引擎入口（EngineEntry）：抓 window 的 textMode/fontNum 与 F7 token
+  default: false
 - name: VramStore
   address: '0x0880108C'
   description: grid_pair_store 内联 VRAM 写：抓实际地址

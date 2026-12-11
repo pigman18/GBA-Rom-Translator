@@ -468,6 +468,58 @@ JP_PAL_UNFADED = 0x0202E7E8     # gPlttBufferUnfaded（LoadPalette 目标 1）
 JP_PAL_DECOMP_BUF = 0x0202F0BC  # sPaletteDecompressionBuffer（LoadCompressedPalette 中转）
 
 
+@handler("CardBackEntry")
+def _on_card_back_entry(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    """文本引擎入口（0x08800000）：记录 window 的 fontNum/textMode 与当前 token。"""
+    win = regs.get("r0", 0)
+    if not (0x02000000 <= win < 0x03008000):
+        return
+    raw = _read_mem(gdb, win + 0x10, 6)
+    if len(raw) < 6:
+        return
+    text = u32(raw, 0)
+    index = u16(raw, 4)
+    if not (0x02000000 <= text < 0x0A000000):
+        return
+    data = _read_mem(gdb, text + index, 6)
+    if len(data) < 6 or data[0] != 0xF7 or data[1] != 0:
+        return
+    uni = _read_mem(gdb, win + 0x0A, 2)
+    if len(uni) < 2:
+        return
+    key = (win, text, index)
+    if not ctx._hit(key):
+        return
+    ctx.log(
+        f"\n[CardBackEntry] win=0x{win:08X} text=0x{text:08X} idx={index} "
+        f"textMode={uni[0]} fontNum={uni[1]} token={data[:4].hex(' ')}"
+    )
+
+
+@handler("MenuPrint")
+def _on_menu_print_back_card(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    """训练家卡片背面标签：Menu_PrintText(str, 3, 5/7/9/11/13/15)。"""
+    left = regs.get("r1", 0) & 0xFF
+    top = regs.get("r2", 0) & 0xFF
+    is_label = left == 3 and top in (5, 7, 9, 11, 13, 15)
+    is_title = left == 19 and top == 2
+    if not (is_label or is_title):
+        return
+    buf = regs.get("r0", 0)
+    lr = regs.get("r14", 0) & ~1
+    data = _read_ff_text(gdb, buf)
+    if not ctx._hit((buf, data[:64], left, top)):
+        return
+    tag = "CardBackLabel" if is_label else "CardBackTitleSuffix"
+    ctx.log(f"\n[{tag}] buf=0x{buf:08X} left={left} top={top} LR=0x{lr:08X}")
+    ctx.log(f"  原始字节: {data[:64].hex(' ')}")
+    ctx.log(f"  内容: {ctx.text_of(data)!r}")
+
+
 @handler("UnusedPrintMonName")
 def _on_unused_print_mon_name(
     gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]

@@ -91,6 +91,9 @@ PokeNav_SearchName                     equ 0x080EF696
 PokeNav_SearchName_Stub                equ 0x081B50A0
 PokeNav_SearchDetailLine               equ 0x080EB488
 PokeNav_SearchDetailLine_Stub          equ 0x081B5054
+; 详情第一行 bl Menu_PrintText(unk882D[index],13,1)；跳板 0x081B50C0 为 8B 全零空洞。
+PokeNav_SearchDetailName               equ 0x080EB442
+PokeNav_SearchDetailName_Stub          equ 0x081B50C0
 ; 列表行打印 0x080EBCB4 内、Menu_PrintText 之前（adds r0,r5 / movs r1,#13）
 PokeNav_SearchListRowText              equ 0x080EBCEE
 PokeNav_SearchListRowText_Stub         equ 0x081B50B0

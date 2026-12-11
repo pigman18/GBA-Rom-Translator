@@ -78,6 +78,17 @@
     bx r3
 .pool
 
+; --- [P48] 查找详情第一行：中文名补到 72px（性别/Lv 右移）---
+; 原版 @0x080EB442：bl Menu_PrintText(unk882D[index], 13, 1)
+; entry.s 重建行缓冲后自己调用 Menu_PrintText，回 0x080EB446。
+; 跳板 0x081B50C0 是 0x081B50B8 与 0x081B50C8 之间的 8B 全零空洞。
+.org PokeNav_SearchDetailName
+    bl PokeNav_SearchDetailName_Stub
+.org PokeNav_SearchDetailName_Stub
+    ldr r3, =(PokeNav_SearchDetailName_Hook | 1)
+    bx r3
+.pool
+
 ; --- [P47] 查找列表行：中文名补到原固定列 ---
 ; 列表行函数 0x080EBCB4 在 Menu_PrintText 前（0x080EBCEE）接管。
 ; r5 = 行缓冲；中文 F7 名补到 48px（3 字补 12px 空白字模，4 字不补），

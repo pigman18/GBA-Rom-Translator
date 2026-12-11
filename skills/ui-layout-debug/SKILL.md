@@ -73,6 +73,10 @@ arm-none-eabi-objdump -D -b binary -m armv4t -M force-thumb \
   补位只用于把字段对齐到固定宽度；加空白字模的理由若是「擦掉残留」而不是对齐字段，
   先按 `13` 文档 §3 查游戏的清理范围，边界见 `12` 文档 §4.1。
 - 固定列/图标：在 `patches/*.asm` 改**单点常量**（`movs rX,#col`），并确认只影响该行函数、不影响相邻列表。
+- 若该绘制函数被多个界面共用（GDB `MenuPrint` 的 LR 命中我方 hook 可确认），
+  且字段宽度随条目变化（中文 12px/字、英文 8px/字节）：不要在静态常量上二选一，
+  由打印 hook 算本行图标列 → 写 EWRAM 恒零邮箱 → 小桩读邮箱替换 `movs rX,#col`
+  （`bx lr` 回原指令）。小桩不碰栈、不改 r0/r3，否则会破坏被调函数的栈参数。
 - 注入式 tile 池：由界面 hook 指定 col0/列掩码/行 base/共用列；引擎不认识窗口。
 - **陷阱：`hook/link/game.ld` 只有 ROM 段**。`game.bin` 里的 C 全局/静态变量写入无效，
   跨 C/.s 的运行时参数必须放实测空闲的 EWRAM，并在 800+ 份 origin ram.bin 中验证该区恒零。

@@ -59,6 +59,7 @@
 .include "./patches/nav_ab_maps.asm"
 .include "./patches/nav_ribbon_desc_buf.asm"
 .include "./patches/search_row_tail.asm"
+.include "./patches/search_detail_tail.asm"
 .include "./patches/bg3_radar.asm"
 
 ; ---- C 文本引擎（jp2chs 全面接管）/ 字库 / slot 表 ----

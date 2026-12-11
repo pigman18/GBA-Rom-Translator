@@ -268,9 +268,16 @@ static void blit_two_glyphs(uint16_t gid0, uint16_t gid1, uint16_t tile_base)
  * 名字钩子的全局标志。 */
 #define SUMMARY_CURRENT_MON ((void *)(uintptr_t)0x02018010u)
 
+/* 与游戏 GetMonStatusAndPokerus 对齐：HP==0（昏厥）/ 异常状态 / Pokérus
+ * 当前感染（pokerus 低 4 位 != 0）都会画状态图标，标签要一起显示。
+ * 只改标签判据；状态框/OAM 仍由游戏自己维护。 */
 static int summary_current_has_status(void)
 {
-    return GET_MON_DATA(SUMMARY_CURRENT_MON, 0x37u) != 0u;
+    uint32_t status = GET_MON_DATA(SUMMARY_CURRENT_MON, 0x37u);  /* MON_DATA_STATUS */
+    uint32_t pokerus = GET_MON_DATA(SUMMARY_CURRENT_MON, 0x22u); /* MON_DATA_POKERUS */
+    uint32_t hp = GET_MON_DATA(SUMMARY_CURRENT_MON, 0x39u);      /* MON_DATA_HP */
+
+    return status != 0u || (pokerus & 0xFu) != 0u || hp == 0u;
 }
 
 static void put_status_label(void)

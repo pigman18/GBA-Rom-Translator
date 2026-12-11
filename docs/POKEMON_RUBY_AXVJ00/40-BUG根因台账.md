@@ -2518,6 +2518,20 @@ page2「威力/命中」框已在 col0（x0），两页不一致。用户要求�
   帧 069 队伍菜单 5 个状态图标（麻痹/中毒/灼伤/睡眠/冰冻）全部正确，与 origin
   同帧的 まひ/どく/やけど/ねむり/こおり 位置一致；战斗血条状态图标正常；
   抽检帧（45/50/52/55/60/69/76）红像素计数 origin/translated 完全一致。
+- 宝可病毒（2026-12-11）：
+  - 存档 `summary_pokerus.sav` 由 `scripts/saves/set_pokerus.py` 从
+    `summary_status_icons.sav` 派生：slot0 Misc.pokerus=0x11、明文 status 清零、
+    checkword 重算（D9CA→D9DB）。子结构顺序用「Growth 首字段=物种编号」反推
+    （pid%24=12 → [1,0,2,3]），不硬编码日版表。
+  - 读档时 `UpdatePartyPokerusTime` 会按 RTC 天数把低 4 位清零（实测 0x11→0x10）；
+    `summary_pokerus.lua` 在读档后用 `api.poke` 把该只密文 word 与 checkword
+    恢复成存档值（0x2f3e1e2d / 0xd9db），等价于「仍在感染期」。
+  - 钩子 `summary_current_has_status()` 原来只查 `MON_DATA_STATUS(0x37)`，
+    Pokérus 单独感染时会把「状态」标签清掉（origin 有 じょうたい）；改为与
+    游戏 `GetMonStatusAndPokerus` 对齐：status!=0 || (pokerus&0xF)!=0 || HP==0。
+  - 验收：摘要信息页与第 2/3 页均显示「状态」+「病毒」图标（origin 为
+    じょうたい + ウイルス，同位置）；队伍列表按游戏行为显示等级、不画 Pokérus；
+    健康巨沼怪摘要无「状态」标签（BUG-45 回归通过）；麻痹摘要标签正常。
 - 未覆盖：`0x080A09FC`/`0x080C4E32`/`0x081357CE` 三处 `cmp ...,0x152` 常量未改，
   当前摘要/队伍/战斗队伍路径实测未受影响。
 

@@ -2214,6 +2214,8 @@ def cmd_import(args):
                 src_list = compose_meta.get("sources")
                 if src_list:
                     ts = 64 if bpp == 8 else 32
+                    flip_lr = Image.Transpose.FLIP_LEFT_RIGHT
+                    flip_tb = Image.Transpose.FLIP_TOP_BOTTOM
                     for si, s in enumerate(src_list):
                         s_off = gba_address_to_offset(
                             _normalize_gba_addr(s["address"]))

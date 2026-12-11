@@ -15,6 +15,226 @@ tiles:
     bank_list: 0,0,1,1,0,0,2,1,0,2,0,1,2,0,1,1,2,0,0,1,1,2,0
     pointers:
     - '0x0839747C'
+  - id: dex_status_labels
+    label: 图鉴列表 · 发现/捕获数量 + START/SELECT 标签
+    default: true
+    address: '0x0837CB34'
+    format: 4bpp
+    compression: lz77_swap
+    palette: '0x0837B5C8'
+    palette_size: 32
+    compose:
+      type: cells
+      width: 8
+      height: 16
+      crop:
+      - 0
+      - 24
+      - 64
+      - 128
+      palette_banks:
+        8: '0x0837B5C8'
+      sources:
+      - address: '0x0837CB34'
+        compression: lz77_swap
+      cells:
+      - - 0
+        - 3
+        - 32832
+        - 0
+      - - 1
+        - 3
+        - 32833
+        - 0
+      - - 2
+        - 3
+        - 32834
+        - 0
+      - - 3
+        - 3
+        - 32835
+        - 0
+      - - 4
+        - 3
+        - 32836
+        - 0
+      - - 5
+        - 3
+        - 32837
+        - 0
+      - - 6
+        - 3
+        - 32838
+        - 0
+      - - 7
+        - 3
+        - 32839
+        - 0
+      - - 0
+        - 4
+        - 32840
+        - 0
+      - - 1
+        - 4
+        - 32841
+        - 0
+      - - 2
+        - 4
+        - 32842
+        - 0
+      - - 3
+        - 4
+        - 32843
+        - 0
+      - - 4
+        - 4
+        - 32844
+        - 0
+      - - 5
+        - 4
+        - 32845
+        - 0
+      - - 6
+        - 4
+        - 32846
+        - 0
+      - - 7
+        - 4
+        - 32847
+        - 0
+      - - 0
+        - 7
+        - 32864
+        - 0
+      - - 1
+        - 7
+        - 32865
+        - 0
+      - - 2
+        - 7
+        - 32866
+        - 0
+      - - 3
+        - 7
+        - 32867
+        - 0
+      - - 4
+        - 7
+        - 32868
+        - 0
+      - - 5
+        - 7
+        - 32869
+        - 0
+      - - 6
+        - 7
+        - 32870
+        - 0
+      - - 7
+        - 7
+        - 32871
+        - 0
+      - - 0
+        - 8
+        - 32872
+        - 0
+      - - 1
+        - 8
+        - 32873
+        - 0
+      - - 2
+        - 8
+        - 32874
+        - 0
+      - - 3
+        - 8
+        - 32875
+        - 0
+      - - 4
+        - 8
+        - 32876
+        - 0
+      - - 5
+        - 8
+        - 32877
+        - 0
+      - - 6
+        - 8
+        - 32878
+        - 0
+      - - 7
+        - 8
+        - 32879
+        - 0
+      - - 4
+        - 14
+        - 32824
+        - 0
+      - - 5
+        - 14
+        - 32825
+        - 0
+      - - 6
+        - 14
+        - 32826
+        - 0
+      - - 7
+        - 14
+        - 32827
+        - 0
+      - - 4
+        - 15
+        - 32828
+        - 0
+      - - 5
+        - 15
+        - 32829
+        - 0
+      - - 6
+        - 15
+        - 32830
+        - 0
+      - - 7
+        - 15
+        - 32831
+        - 0
+      - - 4
+        - 17
+        - 32808
+        - 0
+      - - 5
+        - 17
+        - 32809
+        - 0
+      - - 6
+        - 17
+        - 32810
+        - 0
+      - - 7
+        - 17
+        - 32811
+        - 0
+      - - 4
+        - 18
+        - 32812
+        - 0
+      - - 5
+        - 18
+        - 32813
+        - 0
+      - - 6
+        - 18
+        - 32814
+        - 0
+      - - 7
+        - 18
+        - 32815
+        - 0
+      offset:
+      - 0
+      - 0
+    source: cn_runtime
+    note: JP 四条 OBJ 标签；中文像素取自 CN dex 020 帧 VRAM，白/黑/透明三色，调色板 bank8 逐像素一致
   - id: nav_strips
     label: 导航菜单条带（5 条 OBJ）
     default: false
@@ -22,15 +242,21 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083B93F4'
-    # 20 个 32x16 OAM = 5 条 × 4 个，每条 128x16，按条导出。
-    # 条 1-3 用 bank0 = 0x083B93F4；条 4-5 用 bank1 = 0x083B9414。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
-    - {tile_offset: 96, tile_w: 4, tile_h: 2, count: 8,  bank: 1, merge_group: 4}
+    - tile_offset: 0
+      tile_w: 4
+      tile_h: 2
+      count: 12
+      bank: 0
+      merge_group: 4
+    - tile_offset: 96
+      tile_w: 4
+      tile_h: 2
+      count: 8
+      bank: 1
+      merge_group: 4
     pointers:
     - '0x080ECDDC'
-  # ── 以下 9 个 preset：2026-12-10 实测，原为 8x8 散块，按 OAM 真实单位重配 ──
-  # 判定依据见 docs/POKEMON_RUBY_AXVJ00/77-tiles零散图判定与32x16重导出规格.md
   - id: search_filter_strips
     label: 状态→查找 筛选列表彩色条带
     default: false
@@ -38,11 +264,19 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083B9BFC'
-    # 24 个 32x16 OAM = 6 条 × 4 个，每条 128x16。
-    # OAM pal=3 → ROM bank0（前 3 条），pal=7 → ROM bank1（后 3 条）。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
-    - {tile_offset: 96, tile_w: 4, tile_h: 2, count: 12, bank: 1, merge_group: 4}
+    - tile_offset: 0
+      tile_w: 4
+      tile_h: 2
+      count: 12
+      bank: 0
+      merge_group: 4
+    - tile_offset: 96
+      tile_w: 4
+      tile_h: 2
+      count: 12
+      bank: 1
+      merge_group: 4
     pointers:
     - '0x080ECE04'
   - id: nav_sys_menu_strips
@@ -52,9 +286,13 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083B9900'
-    # 12 个 32x16 OAM = 3 条 × 4 个，每条 128x16。
     sprite_layout:
-    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 12, bank: 0, merge_group: 4}
+    - tile_offset: 0
+      tile_w: 4
+      tile_h: 2
+      count: 12
+      bank: 0
+      merge_group: 4
     pointers:
     - '0x080ECDEC'
   - id: nav_pokemon_search_title
@@ -64,9 +302,13 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA168'
-    # 8 个 32x16 OAM = 4 条 × 2 个，每条 64x16。
     sprite_layout:
-    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 8, bank: 0, merge_group: 2}
+    - tile_offset: 0
+      tile_w: 4
+      tile_h: 2
+      count: 8
+      bank: 0
+      merge_group: 2
     pointers:
     - '0x080EDA10'
   - id: search_result_labels
@@ -76,9 +318,13 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA188'
-    # 6 个 32x16 OAM = 3 条 × 2 个，每条 64x16。
     sprite_layout:
-    - {tile_offset: 0, tile_w: 4, tile_h: 2, count: 6, bank: 0, merge_group: 2}
+    - tile_offset: 0
+      tile_w: 4
+      tile_h: 2
+      count: 6
+      bank: 0
+      merge_group: 2
     pointers:
     - '0x080EDA28'
   - id: main_menu_title
@@ -88,10 +334,18 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA168'
-    # 游戏里两个 OAM 并排（64x32 在 x=0，32x32 在 x=64），导出拼成 96x32 一张。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
-    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    - tile_offset: 0
+      tile_w: 8
+      tile_h: 4
+      count: 1
+      bank: 0
+      merge: true
+    - tile_offset: 32
+      tile_w: 4
+      tile_h: 4
+      count: 1
+      bank: 0
     pointers:
     - '0x080ED9B0'
   - id: cond_title
@@ -101,10 +355,18 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA168'
-    # 游戏里两个 OAM 并排（64x32 在 x=0，32x32 在 x=64），导出拼成 96x32 一张。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
-    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    - tile_offset: 0
+      tile_w: 8
+      tile_h: 4
+      count: 1
+      bank: 0
+      merge: true
+    - tile_offset: 32
+      tile_w: 4
+      tile_h: 4
+      count: 1
+      bank: 0
     pointers:
     - '0x080ED9C8'
   - id: ribbon_title
@@ -114,10 +376,18 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA168'
-    # 游戏里两个 OAM 并排（64x32 在 x=0，32x32 在 x=64），导出拼成 96x32 一张。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
-    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    - tile_offset: 0
+      tile_w: 8
+      tile_h: 4
+      count: 1
+      bank: 0
+      merge: true
+    - tile_offset: 32
+      tile_w: 4
+      tile_h: 4
+      count: 1
+      bank: 0
     pointers:
     - '0x080ED9E0'
   - id: trainer_eye_title
@@ -127,10 +397,18 @@ tiles:
     format: 4bpp
     compression: lz77_swap
     palette: '0x083BA188'
-    # 游戏里两个 OAM 并排（64x32 在 x=0，32x32 在 x=64），导出拼成 96x32 一张。
     sprite_layout:
-    - {tile_offset: 0,  tile_w: 8, tile_h: 4, count: 1, bank: 0, merge: true}
-    - {tile_offset: 32, tile_w: 4, tile_h: 4, count: 1, bank: 0}
+    - tile_offset: 0
+      tile_w: 8
+      tile_h: 4
+      count: 1
+      bank: 0
+      merge: true
+    - tile_offset: 32
+      tile_w: 4
+      tile_h: 4
+      count: 1
+      bank: 0
     pointers:
     - '0x080EDA44'
   - id: map_top_labels
@@ -145,9 +423,6 @@ tiles:
     bank_list: 0,0,0
     pointers:
     - '0x080ED9F8'
-  # ── 状态图标（2026-12-10 实测）──
-  # 队伍菜单/摘要页共用 7 帧（32x8）：中毒/麻痹/睡眠/冰冻/灼伤/病毒/昏厥。
-  # 队伍菜单用 BG tilemap（tile 0x18C+4*status），摘要页用单个 32x8 OAM。
   - id: status_icons
     label: 状态图标（7 帧：中毒/麻痹/睡眠/冰冻/灼伤/病毒/昏厥）
     default: false
@@ -157,9 +432,6 @@ tiles:
     sprite_size: 32x8
     count: 7
     palette: '0x087EF7F4'
-  # 战斗血条 5 帧（24x8，未压缩，连续 480B）：中毒/麻痹/睡眠/冰冻/灼伤。
-  # 游戏运行时用动态双色调色板填充，这里的 palette 只用于导出/导入的颜色映射；
-  # 用状态图标调色板（JP/CN 逐字节相同）保证 CN 图能编码回相同索引。
   - id: battle_status_icons
     label: 战斗血条状态图标（5 帧）
     default: false
@@ -181,321 +453,328 @@ tiles:
     value:
       start: '0x0836D000'
       end: '0x0836FFFF'
-  modules:
-
+  - id: dex_area_hint
+    label: 图鉴分布页 · 分布未知提示框（OBJ 48 tiles）
+    default: true
+    address: '0x083D4258'
+    format: 4bpp
+    compression: lz77_swap
+    sprite_size: 32x32
+    count: 3
+    palette: '0x083D4238'
+    pointers:
+    - '0x0810C6EC'
+  modules: null
 gdb:
 - name: MenuPrint
   address: '0x0806F16C'
-  description: 'Menu_PrintText entry r0=buf r1=left r2=top'
+  description: Menu_PrintText entry r0=buf r1=left r2=top
   cfg:
     n: 400
   default: true
 - name: VramStore
   address: '0x0880108C'
-  description: 'grid_pair_store 内联 VRAM 写：抓实际地址'
+  description: grid_pair_store 内联 VRAM 写：抓实际地址
   cfg:
     n: 32
   default: true
 - name: UpdTilemap
   address: '0x080036DC'
-  description: '原版 UpdateTilemap 入口：r0=win r1/r2=tile 表项'
+  description: 原版 UpdateTilemap 入口：r0=win r1/r2=tile 表项
   cfg:
     n: 600
   default: false
 - name: Tm1Addr
   address: '0x08003B68'
-  description: '原版 PrintGlyph_TextMode1 计算出的 VRAM 地址（r0）'
+  description: 原版 PrintGlyph_TextMode1 计算出的 VRAM 地址（r0）
   cfg:
     n: 400
   default: false
 - name: TileDest
   address: '0x088014DA'
-  description: 'text_draw tile 拷贝：r1=目标 VRAM, r4=tile 号'
+  description: text_draw tile 拷贝：r1=目标 VRAM, r4=tile 号
   cfg:
     n: 400
   default: false
 - name: Glyph3D
   address: '0x080032F8'
-  description: 'glyph=0x3D 打印时的窗口参数'
+  description: glyph=0x3D 打印时的窗口参数
   cfg:
     n: 64
   default: true
 - name: PartyWin
   address: '0x080032F8'
-  description: 'PrintNextChar 入口：抓队伍界面的 win 参数'
+  description: PrintNextChar 入口：抓队伍界面的 win 参数
   cfg:
     n: 64
   default: true
 - name: SpecNameOut
   address: '0x0803B15E'
-  description: 'GetSpeciesName 返回前'
+  description: GetSpeciesName 返回前
   cfg:
     n: 64
   default: true
 - name: SpecName
   address: '0x08037D0C'
-  description: 'GetSpeciesName 入口'
+  description: GetSpeciesName 入口
   cfg:
     n: 64
   default: true
 - name: NickWrite
   address: '0x0803A870'
-  description: 'SetMonData(NICKNAME) 拷贝起点，看源串'
+  description: SetMonData(NICKNAME) 拷贝起点，看源串
   cfg:
     n: 64
   default: true
 - name: FoeMon
   address: '0x08042440'
-  description: '对手 mon 全貌含 species'
+  description: 对手 mon 全貌含 species
   cfg:
     n: 64
   default: true
 - name: ChkCalc
   address: '0x0803A036'
-  description: 'checksum 比较前：算出值 vs 存储值'
+  description: checksum 比较前：算出值 vs 存储值
   cfg:
     n: 64
   default: true
 - name: EggFlagRead
   address: '0x0803A1AE'
-  description: 'GetMonData 读 mon+0x13 isBadEgg'
+  description: GetMonData 读 mon+0x13 isBadEgg
   cfg:
     n: 64
   default: true
 - name: SymCtx2
   address: '0x080032F8'
-  description: 'PrintNextChar 入口：fontNum / textMode'
+  description: PrintNextChar 入口：fontNum / textMode
   cfg:
     n: 32
   default: true
-# ★ 2026-12-01 诊断（BUG-15 坏蛋）：确认 type7 名字写入目标 r6 到底是
-#   栈缓冲还是 mon+0x08。0x0811CAA0 是 `adds r0, r6` 之后，r0 即 r6。
 - name: NickDst7
   address: '0x0811CAA0'
-  description: 'type7 名字 dst（r0=r6）：判断是否写进 mon 结构'
+  description: type7 名字 dst（r0=r6）：判断是否写进 mon 结构
   cfg:
     n: 64
   default: false
-# ★ 2026-12-01 诊断：0x08042436 处 r0 = sp = 局部 nickname 缓冲地址
 - name: NickBufA
   address: '0x08042436'
-  description: 'sub_80451A0 局部 nickname 缓冲地址（r0=sp）'
+  description: sub_80451A0 局部 nickname 缓冲地址（r0=sp）
   cfg:
     n: 64
   default: false
 - name: EggAfter
   address: '0x0803A212'
-  description: '蛋分支收尾，看最终字节数'
+  description: 蛋分支收尾，看最终字节数
   cfg:
     n: 16
   default: true
 - name: EggHit
   address: '0x0803A1C6'
-  description: '蛋名字拷贝点（我们的 hook 入口）'
+  description: 蛋名字拷贝点（我们的 hook 入口）
   cfg:
     n: 16
   default: true
 - name: PartyName
   address: '0x0806B288'
-  description: '队伍界面 nameBuffer 内容'
+  description: 队伍界面 nameBuffer 内容
   cfg:
     n: 8
   default: true
 - name: NFSrc
   address: '0x088000BE'
-  description: 'hook 拷贝前：r6(名字源) 与 r4(dst)'
+  description: hook 拷贝前：r6(名字源) 与 r4(dst)
   cfg:
     n: 8
   default: true
 - name: NFDst
   address: '0x08042444'
-  description: 'hook写完后 dump gDSB'
+  description: hook写完后 dump gDSB
   cfg:
     n: 8
   default: true
 - name: NFMonRaw
   address: '0x08042440'
-  description: 'hook A 入口：mon 与 src'
+  description: hook A 入口：mon 与 src
   cfg:
     n: 8
   default: true
 - name: NFMonIn
   address: '0x088000A8'
-  description: 'hook 内 GetMonData(species) 返回点'
+  description: hook 内 GetMonData(species) 返回点
   cfg:
     n: 8
   default: true
 - name: NFMon
   address: '0x08042440'
-  description: '记录 r5(mon) 与 species，查换宠时是否读错'
+  description: 记录 r5(mon) 与 species，查换宠时是否读错
   cfg:
     n: 8
   default: true
 - name: NFPreEnd
   address: '0x08042436'
-  description: 'StringGetEnd10 调用点：确认已换成 StrEndUnlim'
+  description: StringGetEnd10 调用点：确认已换成 StrEndUnlim
   cfg:
     n: 8
   default: true
 - name: StrEndUnlimAddr
   address: '0x088002F8'
-  description: 'StrEndUnlim 本体入口'
+  description: StrEndUnlim 本体入口
   cfg:
     n: 8
   default: true
 - name: NFDump
   address: '0x08042440'
-  description: 'dump nickname 缓冲 + gBattleMons species'
+  description: dump nickname 缓冲 + gBattleMons species
   cfg:
     n: 8
   default: true
 - name: NFSpecies
   address: '0x08042440'
-  description: 'NickFullName hook A 入口(0x08042440)：r0=gDSB+3, r1=nickname'
+  description: NickFullName hook A 入口(0x08042440)：r0=gDSB+3, r1=nickname
   cfg:
     n: 8
   default: true
 - name: NFSlot
   address: '0x08042530'
-  description: '血条名字渲染前：看 species/pos 来源'
+  description: 血条名字渲染前：看 species/pos 来源
   cfg:
     n: 8
   default: true
 - name: NickFallback
   address: '0x08800072'
-  description: 'NickSlot_Hook fallback 分支：r0=mon, r4=mon, 说明 species 判定失败'
+  description: NickSlot_Hook fallback 分支：r0=mon, r4=mon, 说明 species 判定失败
   cfg:
     n: 8
   default: true
 - name: NickAfterHook
   address: '0x0811C7AE'
-  description: 'NickSlot hook 返回后：读 sp 里的名字，确认中文/日文'
+  description: NickSlot hook 返回后：读 sp 里的名字，确认中文/日文
   cfg:
     n: 8
   default: true
 - name: Param0
   address: '0x0811BF84'
-  description: '参数号 00 处理：r1=参数指针'
+  description: 参数号 00 处理：r1=参数指针
   cfg:
     n: 8
   default: true
 - name: ParamB
   address: '0x0811C1A0'
-  description: '参数号 0B 我方名处理'
+  description: 参数号 0B 我方名处理
   cfg:
     n: 8
   default: true
 - name: ParamC
   address: '0x0811C20C'
-  description: '参数号 0C 我方名前缀处理'
+  description: 参数号 0C 我方名前缀处理
   cfg:
     n: 8
   default: true
 - name: ParamF
   address: '0x0811C368'
-  description: '参数号 0F 场上名前缀处理'
+  description: 参数号 0F 场上名前缀处理
   cfg:
     n: 8
   default: true
 - name: NickSlotSpecies
   address: '0x08800046'
-  description: 'NickSlot_Hook 内 GetMonData(species) 返回后：r0=species'
+  description: NickSlot_Hook 内 GetMonData(species) 返回后：r0=species
   cfg:
     n: 8
   default: true
 - name: NickSlotEntry
   address: '0x0811C776'
-  description: 'NickSlot_Tramp 跳板：确认 0C-param 取名字是否走这里'
+  description: NickSlot_Tramp 跳板：确认 0C-param 取名字是否走这里
   cfg:
     n: 8
   default: true
 - name: NickField2
   address: '0x0803A1D0'
-  description: 'GetMonData(MON_DATA_NICKNAME) 非蛋分支：mon+8 逐字节拷名字。r7=dst, sb=mon'
+  description: GetMonData(MON_DATA_NICKNAME) 非蛋分支：mon+8 逐字节拷名字。r7=dst, sb=mon
   cfg:
     n: 8
   default: true
 - name: HealthboxNick
   address: '0x08042430'
-  description: '血条框 GetMonData(NICKNAME)：确认对话框是否走这里'
+  description: 血条框 GetMonData(NICKNAME)：确认对话框是否走这里
   cfg:
     n: 8
   default: true
 - name: ExpandType
   address: '0x0811C8F0'
-  description: '展开函数内 cmp r1,#0x1f：看 r1(类型字节) 实际值'
+  description: 展开函数内 cmp r1,#0x1f：看 r1(类型字节) 实际值
   cfg:
     n: 8
   default: true
 - name: ExpandFn
   address: '0x0811C8CC'
-  description: '战斗文本展开函数：r0=源串 r1=目标缓冲'
+  description: 战斗文本展开函数：r0=源串 r1=目标缓冲
   cfg:
     n: 8
   default: true
 - name: SpeciesName6
   address: '0x0811CA60'
-  description: 'type6 分支 bl 0x0803B11C：species 查名表，r0=dst r1=species'
+  description: type6 分支 bl 0x0803B11C：species 查名表，r0=dst r1=species
   cfg:
     n: 8
   default: true
 - name: SpeciesName7
   address: '0x0811CA82'
-  description: 'type7 分支 GetMonData(NICKNAME) 我方'
+  description: type7 分支 GetMonData(NICKNAME) 我方
   cfg:
     n: 8
   default: true
 - name: WatchAppend
   address: '0x0800431C'
-  description: 'StringAppend 返回点：抓日文名被追加进缓冲的那次'
+  description: StringAppend 返回点：抓日文名被追加进缓冲的那次
   cfg:
     n: 8
   default: true
 - name: WriteDispDirect
   address: '0x0802B532'
-  description: 'bl StringCopy(显示缓冲, 模板)：抓出招句实际用的模板'
+  description: bl StringCopy(显示缓冲, 模板)：抓出招句实际用的模板
   cfg:
     n: 8
   default: true
 - name: WatchDispBufB
   address: '0x08004320'
-  description: 'StringCopyN 入口：抓写显示缓冲的调用'
+  description: StringCopyN 入口：抓写显示缓冲的调用
   cfg:
     n: 8
   default: true
 - name: WatchDispBufA
   address: '0x080042E8'
-  description: 'StringCopy 入口：抓写显示缓冲的调用'
+  description: StringCopy 入口：抓写显示缓冲的调用
   cfg:
     n: 8
   default: true
 - name: Buf7B
   address: '0x0811CA9A'
-  description: 'type7 敌方 GetMonData(NICKNAME)'
+  description: type7 敌方 GetMonData(NICKNAME)
   cfg:
     n: 8
   default: true
 - name: Buf7A
   address: '0x0811CA82'
-  description: 'type7 我方 GetMonData(NICKNAME)'
+  description: type7 我方 GetMonData(NICKNAME)
   cfg:
     n: 8
   default: true
 - name: MsgTblLookup
   address: '0x0811C944'
-  description: '消息表查表结果：r1=字符串指针，看取到哪条消息'
+  description: 消息表查表结果：r1=字符串指针，看取到哪条消息
   cfg:
     n: 8
   default: true
 - name: BattleExpand
   address: '0x0811D570'
-  description: 'BattleStringExpandPlaceholders 入口：r0=src(消息模板), r1=dst。看模板地址是否命中三条目标串'
+  description: BattleStringExpandPlaceholders 入口：r0=src(消息模板), r1=dst。看模板地址是否命中三条目标串
   cfg:
     n: 8
   default: true
 - name: NickHookDst2
   address: '0x0806B370'
-  description: 'hook 返回后读 gDisplayedStringBattle(0x020238CC)'
+  description: hook 返回后读 gDisplayedStringBattle(0x020238CC)
   cfg:
     n: 40
     dst: '0x020238CC'
@@ -503,32 +782,32 @@ gdb:
   default: true
 - name: NickHookDst
   address: '0x0806B370'
-  description: 'hook 返回后：读 dst(0x020231F0)，确认是中文名还是日文昵称'
+  description: hook 返回后：读 dst(0x020231F0)，确认是中文名还是日文昵称
   cfg:
     n: 24
     dst: '0x020231F0'
   default: true
 - name: NickB36CProbe
   address: '0x0806B36C'
-  description: '0x0806B36C 处（被替换成 bl hook 前的位置）：确认战斗消息取昵称是否走到这里'
+  description: 0x0806B36C 处（被替换成 bl hook 前的位置）：确认战斗消息取昵称是否走到这里
   cfg:
     n: 8
   default: true
 - name: NickB36CAfter
   address: '0x0806B370'
-  description: 'hook 返回后 0x0806B370：确认是否回到原函数收尾'
+  description: hook 返回后 0x0806B370：确认是否回到原函数收尾
   cfg:
     n: 8
   default: true
 - name: NickBattleMsgProbeX
   address: '0x08800240'
-  description: 'NickBattleMsg_Hook 入口：验证战斗消息取昵称是否走到本 hook（r0=mon, r2=dst）'
+  description: NickBattleMsg_Hook 入口：验证战斗消息取昵称是否走到本 hook（r0=mon, r2=dst）
   cfg:
     n: 8
   default: true
 - name: GetMonDataNick
   address: '0x08039F24'
-  description: 'GetMonData 入口：抓 mode==2（MON_DATA_NICKNAME）的调用者 LR，定位对话框取名字的调用点'
+  description: GetMonData 入口：抓 mode==2（MON_DATA_NICKNAME）的调用者 LR，定位对话框取名字的调用点
   cfg:
     n: 8
   default: true
@@ -545,7 +824,8 @@ gdb:
     charmap: configs/POKEMON_RUBY_AXVJ00/charmap.txt
 - name: TE_PrintLocation_flag
   address: '0x080EB9CC'
-  description: 训练家之眼 PrintLocation 分支点（此处 r0=flag=blk[0x87CE]；cmp#0/cmp#1 后 flag=2 直接返回不打印）
+  description: 训练家之眼 PrintLocation 分支点（此处 r0=flag=blk[0x87CE]；cmp#0/cmp#1 后 flag=2
+    直接返回不打印）
   default: false
 - name: TE_PrintText_call
   address: '0x080EBA2A'
@@ -553,7 +833,8 @@ gdb:
   default: false
 - name: DexRowDup
   address: '0x0808ADDE'
-  description: 图鉴列表行绘制返回点（0x0808AD44 返回，thumb 停点 0x0808ADDE）；统计 tilemap 跨行 tile 双重引用数，判据 dup=0（BUG-B）
+  description: 图鉴列表行绘制返回点（0x0808AD44 返回，thumb 停点 0x0808ADDE）；统计 tilemap 跨行 tile 双重引用数，判据
+    dup=0（BUG-B）
   default: false
 - name: TrainerEye_DetailLineY
   address: '0x080EC060'
@@ -582,34 +863,39 @@ gdb:
   default: false
 - name: GlyphUSExit
   address: '0x08003AC4'
-  description: '美版字形取址出口 @0x08003AC4：此处 [r5]=upper、[r6]=lower 已写入，读真实字模地址'
+  description: 美版字形取址出口 @0x08003AC4：此处 [r5]=upper、[r6]=lower 已写入，读真实字模地址
   cfg:
     n: 8
     layout: us
   default: false
 - name: JPGlyph
   address: '0x08003730'
-  description: '日版字形取址 (fontNum, glyph, &upper, &lower) @0x08003730，全量记录 fn/glyph/out 指针'
+  description: 日版字形取址 (fontNum, glyph, &upper, &lower) @0x08003730，全量记录 fn/glyph/out
+    指针
   cfg:
     n: 8
   default: false
 - name: GlyphPtrCN
   address: '0x0900004C'
-  description: '汉化版 DrawGlyphTilesChinese 入口（美版 0x08006874 被换成跳板 bx 0x0900004D）。反汇编确认：r0=win, r1=glyph, r2=glyphWidth；内部 lsls r1,#8 → +trail → lsls r1,#7 得 slot*128。fontNum==4 走 small(0x090DB0A0)，否则 normal(0x090001A0)'
+  description: 汉化版 DrawGlyphTilesChinese 入口（美版 0x08006874 被换成跳板 bx 0x0900004D）。反汇编确认：r0=win,
+    r1=glyph, r2=glyphWidth；内部 lsls r1,#8 → +trail → lsls r1,#7 得 slot*128。fontNum==4
+    走 small(0x090DB0A0)，否则 normal(0x090001A0)
   cfg:
     n: 8
     layout: cn
   default: false
 - name: CursorAdvCN
   address: '0x09000124'
-  description: '汉化版 cursorX 推进点前一条指令（0x09000124: ldrb r0,[r6,#16]）。断在此处可读 win->cursorX 的旧值，连续命中两次即可算出真实每字增量。r6=win，故 [r6,#16] 即 cursorX。'
+  description: '汉化版 cursorX 推进点前一条指令（0x09000124: ldrb r0,[r6,#16]）。断在此处可读 win->cursorX
+    的旧值，连续命中两次即可算出真实每字增量。r6=win，故 [r6,#16] 即 cursorX。'
   cfg:
     n: 8
     layout: cn
   default: false
 - name: GlyphPtrUS
   address: '0x08003A1C'
-  description: '美版字形取址入口：GetGlyphTilePointers(fontNum, language, glyph, &upper, &lower) @0x08003A1C（美版与美版汉化共用此地址，日版是 0x08003730）'
+  description: 美版字形取址入口：GetGlyphTilePointers(fontNum, language, glyph, &upper, &lower)
+    @0x08003A1C（美版与美版汉化共用此地址，日版是 0x08003730）
   cfg:
     n: 8
     layout: us
@@ -628,25 +914,27 @@ gdb:
   default: false
 - name: P1Loop
   address: '0x0880099A'
-  description: 'grid_emit 的 p1 合并循环前一条（880099a: adds r3,#88）。断此处可读 r3(索引基)、r5(终点128)、r1(q-p1 负偏移)、r2(ncols 相关)'
+  description: 'grid_emit 的 p1 合并循环前一条（880099a: adds r3,#88）。断此处可读 r3(索引基)、r5(终点128)、r1(q-p1
+    负偏移)、r2(ncols 相关)'
   cfg:
     n: 8
   default: false
 - name: ChsGlyphIdx
   address: '0x08800CF0'
-  description: 'grid_draw_chs 入口附近，用于读 gidx（待用 objdump 精确定位）'
+  description: grid_draw_chs 入口附近，用于读 gidx（待用 objdump 精确定位）
   cfg:
     n: 4
   default: false
 - name: TileDataPtr
   address: '0x08800800'
-  description: 'grid_emit 内读 win[0x20] 附近，读 r0/r1 看 tileData 指针与 addr'
+  description: grid_emit 内读 win[0x20] 附近，读 r0/r1 看 tileData 指针与 addr
   cfg:
     n: 8
   default: false
 - name: P1Write
   address: '0x088009BA'
-  description: 'p1 合并循环的写回点（88009ba: strb r0,[r3,#0]）。r3=q[i] 地址、r0=写回值、r4=p1[i]。i=28 那次即 row7'
+  description: 'p1 合并循环的写回点（88009ba: strb r0,[r3,#0]）。r3=q[i] 地址、r0=写回值、r4=p1[i]。i=28
+    那次即 row7'
   cfg:
     n: 8
   default: false
@@ -677,7 +965,7 @@ gdb:
   default: false
 - name: StringCopyN
   address: '0x08004320'
-  description: 固定长度字符串拷贝（r0=dst r1=src r2=n）；用来定位「名字被写死长度截断」类 BUG（如宝可梦名 3 汉字 12B 被 #7 砍断）
+  description: 固定长度字符串拷贝（r0=dst r1=src r2=n）；用来定位「名字被写死长度截断」类 BUG（如宝可梦名 3 汉字 12B 被
   default: false
 - name: SpeciesDump
   address: '0x080424B8'
@@ -775,7 +1063,8 @@ gdb:
     winreg: r0
 - name: MapNamePopupX
   address: '0x0809F6D0'
-  description: 地名弹窗 MenuPrint 调用点（r0=buf, r1=注入的 x 留白px, r2=y）；配 InitTextPrinter 看 win+0x1A curX
+  description: 地名弹窗 MenuPrint 调用点（r0=buf, r1=注入的 x 留白px, r2=y）；配 InitTextPrinter 看
+    win+0x1A curX
   cfg:
     charmap: configs/POKEMON_RUBY_AXVJ00/charmap.txt
 - name: MapNameHookRet
@@ -802,7 +1091,8 @@ gdb:
   description: LZ77→0x02000000 后 LoadSpritePalette（r0=&压缩调色板）
 - name: CreateSprite
   address: '0x08000BCC'
-  description: 创建精灵（r0=&SpriteTemplate，AXVJ 布局 tileTag@0/paletteTag@2/oam*@4；绑定 sheet↔调色板 + 权威尺寸）
+  description: 创建精灵（r0=&SpriteTemplate，AXVJ 布局 tileTag@0/paletteTag@2/oam*@4；绑定 sheet↔调色板
+    + 权威尺寸）
 - name: LoadCompressedPalette
   address: '0x08070A4C'
   description: 压缩调色板：LZ→0x0202F0BC + 2×拷贝→gPlttBuffer*（r0=src, r1=offset, r2=size）
@@ -934,8 +1224,6 @@ gdb:
   cfg:
     n: 16
   default: false
-
-# ── BUG-12 血条名字调查（2026-11-24）─────────────────────────────────────
 - name: HgLoopCount
   address: '0x0804252C'
   description: Alt2 循环次数定型点（r0=StringLength(gDisplayedStringBattle)，下一步 r8=r0）
@@ -965,7 +1253,7 @@ gdb:
   description: BUG-12 名字缓冲实测（dump 0x0202362C 的 32B + r0 长度）
   cfg:
     n: 8
-    buf: 0x0202362C
+    buf: 33699372
     bufn: 32
   default: false
 - name: HgTilePtr
@@ -1016,7 +1304,7 @@ gdb:
   description: hook B 执行前，dump EWRAM 名字缓冲 0x02000520（看是否已有 22）
   cfg:
     n: 6
-    buf: 0x02000520
+    buf: 33555744
     bufn: 192
   default: false
 - name: HgAfterSeg2
@@ -1024,7 +1312,7 @@ gdb:
   description: 第二段结束后（0x0804261C e03f），dump EWRAM 与 VRAM 目标
   cfg:
     n: 6
-    buf: 0x02000520
+    buf: 33555744
     bufn: 192
   default: false
 - name: HgHookA
@@ -1174,48 +1462,49 @@ gdb:
   default: false
 - name: HealthboxSubspriteCall
   address: '0x08040DAA'
-  description: '血条框 SetSubspriteTables 调用点：r0=sprite, r1=subspriteTable。用于定位框体形状表真实地址'
+  description: 血条框 SetSubspriteTables 调用点：r0=sprite, r1=subspriteTable。用于定位框体形状表真实地址
   cfg:
     n: 20
 - name: SetSubspriteTablesAll
   address: '0x08002540'
-  description: 'SetSubspriteTables 本体：r0=sprite, r1=subspriteTable。抓全部 subsprite 装配点'
+  description: SetSubspriteTables 本体：r0=sprite, r1=subspriteTable。抓全部 subsprite 装配点
   cfg:
     n: 40
   default: false
 - name: LvPrintCopy
   address: '0x08041756'
-  description: 'Lv 字模拷贝点：r1=目标VRAM地址, r0=源buffer, r2=长度。用于确认Lv写到哪个tile'
+  description: Lv 字模拷贝点：r1=目标VRAM地址, r0=源buffer, r2=长度。用于确认Lv写到哪个tile
   cfg:
     n: 12
   default: false
 - name: NameWriteLoop
   address: '0x08042672'
-  description: '敌方名字→VRAM 拷贝点：r7=sprite, r5=i, r1=目标VRAM, r2=len, sp12=附加偏移'
+  description: 敌方名字→VRAM 拷贝点：r7=sprite, r5=i, r1=目标VRAM, r2=len, sp12=附加偏移
   cfg:
     n: 24
   default: false
 - name: LvRealPath
   address: '0x08041994'
-  description: 'Lv 真实绘制路径：ldr r6,=0x06010000 处，确认单打是否走这条'
+  description: Lv 真实绘制路径：ldr r6,=0x06010000 处，确认单打是否走这条
   cfg:
     n: 16
   default: false
 - name: LvDblPath
   address: '0x08041966'
-  description: 'Lv 双打路径：bl sub_8043FC0，验证是否被调用'
+  description: Lv 双打路径：bl sub_8043FC0，验证是否被调用
   cfg:
     n: 8
   default: false
 - name: NameCellCount
   address: '0x08042672'
-  description: '名字拷贝循环：r5=i, r8=格数, r1=目标VRAM。确认 r8 是否变 6'
+  description: 名字拷贝循环：r5=i, r8=格数, r1=目标VRAM。确认 r8 是否变 6
   cfg:
     n: 10
   default: false
 - name: LvStrProbe
   address: '0x08041732'
-  description: 'Lv 串渲染入口（bl RenderTextHandleBold 前）：dump gDisplayedStringBattle 看 L/v 真实码位'
+  description: Lv 串渲染入口（bl RenderTextHandleBold 前）：dump gDisplayedStringBattle 看 L/v
+    真实码位
   cfg:
     n: 6
     buf: '0x0202362C'
@@ -1223,226 +1512,226 @@ gdb:
   default: false
 - name: HealthboxTpl
   address: '0x080034D4'
-  description: 'RenderTextHandleBold 内部（NewWindow 之后）：看 r4 是否 = 血条窗 win 指针'
+  description: RenderTextHandleBold 内部（NewWindow 之后）：看 r4 是否 = 血条窗 win 指针
   cfg:
     n: 10
-    winreg: 'r4'
+    winreg: r4
   default: false
 - name: SetMonEntry
   address: '0x0803A8E8'
-  description: 'SetMonData/SetBoxMonData 入口：field=r1, mon=r0'
+  description: SetMonData/SetBoxMonData 入口：field=r1, mon=r0
   cfg:
     n: 64
   default: false
 - name: SetBoxMonEntry
   address: '0x0803A9D8'
-  description: 'SetMonData/SetBoxMonData 入口：field=r1, mon=r0'
+  description: SetMonData/SetBoxMonData 入口：field=r1, mon=r0
   cfg:
     n: 64
   default: false
 - name: XorDec
   address: '0x080399B4'
-  description: 'XOR48 mon=r0；统计加/解密配对'
+  description: XOR48 mon=r0；统计加/解密配对
   cfg:
     n: 32
   default: false
 - name: XorEnc
   address: '0x080399D8'
-  description: 'XOR48 mon=r0；统计加/解密配对'
+  description: XOR48 mon=r0；统计加/解密配对
   cfg:
     n: 32
   default: false
 - name: NickRead
   address: '0x08039F24'
-  description: 'GetMonData 仅 r1=2(NICKNAME)：抓名字读取点 LR/栈'
+  description: GetMonData 仅 r1=2(NICKNAME)：抓名字读取点 LR/栈
   cfg:
     n: 400
     only_r1: 2
   default: false
 - name: SummaryMoveTextIn
   address: '0x0806F16C'
-  description: '摘要招式页文本入口：left/top/串 + tilemap before'
+  description: 摘要招式页文本入口：left/top/串 + tilemap before
   default: false
 - name: SummaryMoveTextOut
   address: '0x0806F18E'
-  description: '摘要招式页文本出口：label tilemap/tile data after'
+  description: 摘要招式页文本出口：label tilemap/tile data after
   default: false
 - name: SummaryTile027
   address: '0x0880108C'
-  description: '摘要标签字模 tile 0x027/0x029/0x02B 的每次 VRAM 写入'
+  description: 摘要标签字模 tile 0x027/0x029/0x02B 的每次 VRAM 写入
   default: false
 - name: SummaryStore
   address: '0x0880108E'
-  description: '摘要标签字模 stmia 首字：tile 0x027 等，记录当前文本'
+  description: 摘要标签字模 stmia 首字：tile 0x027 等，记录当前文本
   default: false
 - name: SummaryStore1
   address: '0x0880108E'
-  description: '摘要标签字模 stmia 写点 1'
+  description: 摘要标签字模 stmia 写点 1
   default: false
 - name: SummaryStore2
   address: '0x088010AA'
-  description: '摘要标签字模 stmia 写点 2'
+  description: 摘要标签字模 stmia 写点 2
   default: false
 - name: SummaryStore3
   address: '0x088010CC'
-  description: '摘要标签字模 stmia 写点 3'
+  description: 摘要标签字模 stmia 写点 3
   default: false
 - name: SummaryTaken
   address: '0x08800A44'
-  description: 'grid_tile_taken 入口：摘要标签 tile 是否被 marked'
+  description: grid_tile_taken 入口：摘要标签 tile 是否被 marked
   default: false
 - name: SummaryTakenRet
   address: '0x08801072'
-  description: 'grid_tile_taken 返回后 r0（tm1 主路径）'
+  description: grid_tile_taken 返回后 r0（tm1 主路径）
   default: false
 - name: SummaryWindowCheck
   address: '0x08800838'
-  description: 'grid_is_summary_window 调用点'
+  description: grid_is_summary_window 调用点
   default: false
 - name: SummaryTakenRet2
   address: '0x0880121A'
-  description: 'grid_tile_taken 返回后 r0（tm1 路径 2）'
+  description: grid_tile_taken 返回后 r0（tm1 路径 2）
   default: false
 - name: SummaryTakenRet3
   address: '0x0880135E'
-  description: 'grid_tile_taken 返回后 r0（tm1 路径 3）'
+  description: grid_tile_taken 返回后 r0（tm1 路径 3）
   default: false
 - name: PocketNameStatic
   address: '0x0809FEB0'
-  description: '口袋名静态绘制 r0=map r1=pocket'
+  description: 口袋名静态绘制 r0=map r1=pocket
   cfg:
     n: 200
   default: false
 - name: PocketNameSlideCall
   address: '0x0809FDC0'
-  description: '口袋名滑动调用点（hook 前现场）r0=map r1=count r2=half r3=dir'
+  description: 口袋名滑动调用点（hook 前现场）r0=map r1=count r2=half r3=dir
   cfg:
     n: 200
   default: false
 - name: PocketNameSlide
   address: '0x0809FEF0'
-  description: '口袋名滑动绘制 r0=map r1=count r2=half r3=dir'
+  description: 口袋名滑动绘制 r0=map r1=count r2=half r3=dir
   cfg:
     n: 200
   default: false
 - name: PocketNameSlideC
   address: '0x08803460'
-  description: '口袋名滑动 C 入口 r0=map r1=count r2=half r3=dir'
+  description: 口袋名滑动 C 入口 r0=map r1=count r2=half r3=dir
   cfg:
     n: 40
   default: false
 - name: PocketNameStaticC
   address: '0x088033b4'
-  description: '口袋名静态 C 入口 r0=map r1=pocket'
+  description: 口袋名静态 C 入口 r0=map r1=pocket
   cfg:
     n: 20
   default: false
 - name: PocketNameSlideC2
   address: '0x0880320C'
-  description: '口袋名滑动 C 新入口 r0=map r1=count r2=half r3=dir'
+  description: 口袋名滑动 C 新入口 r0=map r1=count r2=half r3=dir
   cfg:
     n: 30
   default: false
 - name: PocketNameSlideDone
   address: '0x08800420'
-  description: '口袋名滑动 C 返回 1 成功分支'
+  description: 口袋名滑动 C 返回 1 成功分支
   cfg:
     n: 30
   default: false
 - name: PocketRedraw
   address: '0x080A0BF4'
-  description: '背包口袋总绘（0x0809FD88 动画结束后调用）'
+  description: 背包口袋总绘（0x0809FD88 动画结束后调用）
   cfg:
     n: 200
   default: false
 - name: PocketClear
   address: '0x080A0034'
-  description: 'ChangePocket 清空名条（静态 r1=0 的调用者）'
+  description: ChangePocket 清空名条（静态 r1=0 的调用者）
   cfg:
     n: 200
   default: false
 - name: PocketNameClearCall
   address: '0x08051CD8'
-  description: '背包 case0 收尾（已替换为 bl 中继）'
+  description: 背包 case0 收尾（已替换为 bl 中继）
   cfg:
     n: 20
   default: false
 - name: PocketNameClearRelay
   address: '0x08215464'
-  description: '清屏后重绘中继入口'
+  description: 清屏后重绘中继入口
   cfg:
     n: 20
   default: false
 - name: PocketNameRedrawC
   address: '0x088032F4'
-  description: 'PocketName_Redraw_C 入口'
+  description: PocketName_Redraw_C 入口
   cfg:
     n: 20
   default: false
 - name: DmdEntry
   address: '0x08068EB8'
-  description: 'DrawMonDescriptorStatus 入口 r0=monIndex r1=offset'
+  description: DrawMonDescriptorStatus 入口 r0=monIndex r1=offset
   cfg:
     n: 100
   default: false
 - name: BagClearDma
   address: '0x08051E00'
-  description: '背包初始化清屏 DMA（0x06004000+0x14000）'
+  description: 背包初始化清屏 DMA（0x06004000+0x14000）
   cfg:
     n: 10
   default: false
 - name: DmdGlyphCall
   address: '0x08802FFA'
-  description: 'dmd_draw_normal 调 dmd_glyph_px 前：r0=g r1=mx r2=y'
+  description: dmd_draw_normal 调 dmd_glyph_px 前：r0=g r1=mx r2=y
   cfg:
     n: 300
   default: false
 - name: VblankMap
   address: '0x080003C8'
-  description: 'VBlank 中断入口（显示上帧画面时）：A/B 条 map 行（0x0600FC80）+ tile 0x280 区（0x06005000）'
+  description: VBlank 中断入口（显示上帧画面时）：A/B 条 map 行（0x0600FC80）+ tile 0x280 区（0x06005000）
   cfg:
     n: 400
   default: false
 - name: ChsPrint
   address: '0x080032F8'
-  description: 'PrintNextChar 入口：记录所有 F7 中文字符打印（判定是否走文本引擎）'
+  description: PrintNextChar 入口：记录所有 F7 中文字符打印（判定是否走文本引擎）
   cfg:
     n: 4000
   default: false
 - name: VramSnap
   address: '0x08000308'
-  description: 'VBlank 尾部：每 N 帧保存 tile0x000 段(8KB)+BG0 map(4KB)'
+  description: VBlank 尾部：每 N 帧保存 tile0x000 段(8KB)+BG0 map(4KB)
   cfg:
     n: 4000
     every: 10
   default: false
 - name: NavMenuText
   address: '0x0806F16C'
-  description: 'Menu_PrintText：记录 top>=15 的底部区域打印（A/B 提示原文）'
+  description: Menu_PrintText：记录 top>=15 的底部区域打印（A/B 提示原文）
   cfg:
     n: 300
   default: false
 - name: IntrCallbacks
   address: '0x080003B0'
-  description: 'VBlank 中断处理：读 0x030016E0/0x030016E4 回调指针'
+  description: VBlank 中断处理：读 0x030016E0/0x030016E4 回调指针
   cfg:
     n: 20
   default: false
 - name: PokeNavTitleSprite
   address: '0x080EF43C'
-  description: 'PokeNav 标题 sprite 路径入口 r0=str（训练家之眼/纪念奖章？）'
+  description: PokeNav 标题 sprite 路径入口 r0=str（训练家之眼/纪念奖章？）
   cfg:
     n: 64
   default: false
 - name: PokeNavTitleDma
   address: '0x080EF558'
-  description: 'PokeNav 标题 DMA 路径入口 r0=str'
+  description: PokeNav 标题 DMA 路径入口 r0=str
   cfg:
     n: 64
   default: false
 - name: RibbonIcon
   address: '0x080EC628'
-  description: 'DrawMonRibbonIcons tile 计算：r8=奖章表 r1=index*4'
+  description: DrawMonRibbonIcons tile 计算：r8=奖章表 r1=index*4
   cfg:
     n: 200
   default: false

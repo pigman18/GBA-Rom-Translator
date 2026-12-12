@@ -22,7 +22,7 @@
 
 槽位（JP 原流长度 / 可用槽）：
   信息左 441/444 -> 重压 444，原地
-  信息右 412/412 -> 重压 408，原地
+  信息右 412/412 -> 重压 411（含蛋页 STATE→特性 修正），原地
   能力   355/356 -> 重压 380，放不下；重定位 0x083A8500，改 0x0809A8AC
   对战   370/372 -> 重压 374，放不下；重定位 0x083A8700，改 0x0809A8C0
   华丽   374/376 -> 重压 375，原地
@@ -70,6 +70,11 @@ GFX_PTR_LITERAL = 0x0809A874
 ASSETS = ROOT / "configs/POKEMON_RUBY_AXVJ00/hook/assets"
 PATCH_ASM = ROOT / "configs/POKEMON_RUBY_AXVJ00/hook/patches/summary_pages_cn.asm"
 
+# CN 蛋页（info_right）row8 的「特性」标签仍是英文 "STATE"（CN 未译）；
+# 普通信息页同位置 row8 x=12..15 用 0xB5..0xB8 画中文「特性」。
+# 蛋页改用同一组 tile，保持两页标签一致。
+INFO_RIGHT_FIX = {8 * 32 + x: 0x00B5 + (x - 12) for x in range(12, 16)}
+
 
 def lz77(data: bytes) -> bytes:
     out = lz77_compress(data, swap=True)
@@ -105,6 +110,9 @@ def main() -> int:
         nm = bytearray(jm)
         for i in cells:
             nm[i * 2:i * 2 + 2] = cm[i * 2:i * 2 + 2]
+        if name == "info_right":
+            for i, tile in INFO_RIGHT_FIX.items():
+                nm[i * 2:i * 2 + 2] = bytes((tile & 0xFF, (tile >> 8) & 0xFF))
         bin_ = lz77(bytes(nm))
         if len(bin_) > limit:
             raise SystemExit(f"{name} map too big: {len(bin_)} > {limit}")

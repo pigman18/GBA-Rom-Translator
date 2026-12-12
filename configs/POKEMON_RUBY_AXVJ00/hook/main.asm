@@ -58,7 +58,7 @@
 .include "./patches/dex_info_labels.asm"
 .include "./patches/trainer_card_front_cn.asm"
 .include "./patches/trainer_card_back_title.asm"
-.include "./patches/summary_ability_cn.asm"
+.include "./patches/summary_pages_cn.asm"
 .include "./patches/slots_bottom_bar.asm"
 .include "./patches/bug36_learn_status.asm"
 .include "./patches/bag_pocket_names.asm"

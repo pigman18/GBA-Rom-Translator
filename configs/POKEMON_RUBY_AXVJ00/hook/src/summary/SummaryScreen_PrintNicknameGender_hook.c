@@ -122,66 +122,19 @@ static void put_line_c_glyph(unsigned col, unsigned digit, unsigned palbank)
     BG0_TEXT_MAP[17u * 32u + col] = (uint16_t)(maptile | 1u);
 }
 
+/* TODO(待移植 sub_80A1334): 对战技能页「威力/命中」和华丽大赛「表演/干扰」
+ * 框目前暂用 JP map（几何与日版一致，10 列），框页中文标签待官方绘制移植后
+ * 恢复。官方逻辑见 tools/pokeruby/src/pokemon_summary_screen.c 的
+ * sub_80A1334：
+ *   - 数据源 gUnknown_08E73E88 rows13..19，目标 VRAM 0x06005B40；
+ *   - 宽度 data[1] 0..10，每次从 map 复制 data[1] 个 halfword；
+ *   - data[1] <= 9 时用 data[2] 填充剩余 10 - data[1] 列；
+ *   - 关闭时按官方几何擦除 (0,14)-(9,18)。
+ * 禁止再用 col1->col0 这类列复制补位。 */
+
 /* 状态标签「状态」直写：2 个 12px 汉字，占 3 个 tile 列（第 2 字 phase=4
  * 与第 1 字共用中间列）。字模来自中文 Normal 字库，写进 0x22A..0x22F，
  * BG0 map row18/19 col1..3。这样不经过共享文本窗，不会覆盖标题/昵称的 tile。 */
-/* 对战技能页的「威力/命中」框是 BG1 预渲染窗口，map base 0x06005800
- * （BG1CNT=0x4A01：视口在 block1，行距 32 个半字，顶左角 0x302E）；
- * 华丽大赛页（page 3）的「表演/干扰」框是 BG2 预渲染窗口，map 0x06006800
- * （BG2CNT=0x4C01：base 0x6000，视口在 block1 0x6800，顶左角 0x102E）。
- * 两页几何相同：rows13..19，左缘在 col1（x8）。
- *
- * 原图左缘在 col1（x8），BUG-28 把球移到 x0..16 后，球左半 x0..7 会露在
- * 框外。这里把 col1 的左边框复制到 col0、col1 改成原来的内区 col2，
- * 等于把框向左拉长 8px；幂等：只在 col1 还是对应页的顶左角时执行。
- *
- * ★ 调用点不在名字钩子：名字/左卡只在信息页重绘，切到技能页后钩子
- *   不再运行（GDB 写监视 0x06005B42 证实写入者是 page2 任务 0x0809DAC0
- *   的 DMA，LR=0x08077C3E）。所以从 SummaryTask_After（[S07] 派发器返回处）
- *   在任务跑完、map 已 DMA 好之后补一次。 */
-#define MOVES_BOX_BATTLE_MAP  ((volatile uint16_t *)0x06005800u)
-#define MOVES_BOX_CONTEST_MAP ((volatile uint16_t *)0x06006800u)
-
-static volatile uint16_t *moves_box_map(uint8_t page)
-{
-    return (page == 3u) ? MOVES_BOX_CONTEST_MAP : MOVES_BOX_BATTLE_MAP;
-}
-
-static uint16_t moves_box_corner(uint8_t page)
-{
-    return (page == 3u) ? 0x102Eu : 0x302Eu;
-}
-
-static uint16_t moves_box_blank(uint8_t page)
-{
-    return (page == 3u) ? 0x1000u : 0x3000u;
-}
-
-/* 框已画好 = 详情已打开：对应 map 的 row13 col1 是顶左角。列表页该格是 0/blank。 */
-static int moves_detail_open(uint8_t page)
-{
-    volatile uint16_t *map = moves_box_map(page);
-
-    return map[13u * 32u + 1u] == moves_box_corner(page);
-}
-
-static void extend_moves_box(uint8_t page)
-{
-    volatile uint16_t *map = moves_box_map(page);
-    uint16_t corner = moves_box_corner(page);
-    unsigned row;
-
-    if (map[13u * 32u + 1u] != corner)
-        return;
-    for (row = 13u; row <= 19u; ++row) {
-        uint16_t edge = map[row * 32u + 1u];
-        uint16_t inner = map[row * 32u + 2u];
-
-        map[row * 32u + 0u] = edge;
-        map[row * 32u + 1u] = inner;
-    }
-}
-
 /* 详情页要清掉 BG0 直写的「状态」：BG0 优先级 0 高于 BG1 的 1，
  * 不清会压在威力/命中框上（实测底排残影）。0xF000 = tile0/pal F（透明），
  * 与框架里其它空白项一致。
@@ -429,40 +382,13 @@ static void restore_lv_label_if_needed(void)
     ((void (*)(uint32_t, uint32_t, uint32_t))(0x0809C348u | 1u))(3u, 3u, 0x10u);
 }
 
-/* 详情关掉后，对应 map 的 col1.. 会被游戏清回列表页状态，但我们插进去的
- * col0 不归它管，会留下一条 8px 边框（还挡住精灵球左半）。列表页的 col0
- * 原值：对战 BG1 = 0x3000，华丽大赛 BG2 = 0x1000。 */
-static void restore_moves_box_col0(uint8_t page)
-{
-    volatile uint16_t *map = moves_box_map(page);
-    uint16_t blank = moves_box_blank(page);
-    unsigned row;
-
-    for (row = 13u; row <= 19u; ++row)
-        map[row * 32u + 0u] = blank;
-}
-
-/* 页面绘制完成后补招式框（仅对战技能页 page 2）。
- * 状态标签/Lv 由名字钩子每帧补画；状态框/图标交给游戏自己。
- * 由 S07 在任务派发器 0x08077C3E 返回后调用：摘要任务自己的槽位会移动
- * （列表页 0x03004AA0 / 详情页 0x03004A78），所以只认 record+0 的函数指针。 */
+/* 页面绘制完成后只清自己写的「状态」标签字模；框几何不再在这里补。 */
 void SummaryPage_After(void)
 {
     uint8_t page = *(volatile uint8_t *)(uintptr_t)0x0201800Bu;
 
-    if (page == 3u) {
-        /* 华丽大赛详情页：游戏只擦掉「状态」上半行，row19 会残留
-         * 我们的字模；这里只清自己的 0x22A..0x22F，不碰 BG3/OAM。 */
+    if (page == 3u || page == 2u)
         clear_status_label();
-    } else if (page == 2u) {
-        /* 对战技能页（BG1 0x5800 / 0x302E）。 */
-        if (moves_detail_open(2u)) {
-            extend_moves_box(2u);
-            clear_status_label();
-        } else {
-            restore_moves_box_col0(2u);
-        }
-    }
 }
 
 void SummaryTask_After(uint32_t record)

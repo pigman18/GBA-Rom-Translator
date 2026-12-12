@@ -8,13 +8,7 @@
     .incbin "./assets/summary_pages_cn_map_info_right.bin"
 .org 0x083A8500
     .incbin "./assets/summary_pages_cn_map_ability.bin"
-.org 0x083A8700
-    .incbin "./assets/summary_pages_cn_map_moves.bin"
-.org 0x087F071C
-    .incbin "./assets/summary_pages_cn_map_contest.bin"
 .org 0x0809A874
     .word 0x08208900
 .org 0x0809A8AC
     .word 0x083A8500
-.org 0x0809A8C0
-    .word 0x083A8700

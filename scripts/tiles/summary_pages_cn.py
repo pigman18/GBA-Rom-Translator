@@ -60,8 +60,10 @@ MAPS = {
     "info_left": (0x087F0288, 0x08E73508, True, 0x087F0288, 444, None),
     "info_right": (0x087F0894, 0x08E74E88, False, 0x087F0894, 412, None),
     "ability": (0x087F0444, 0x08E73D08, False, 0x083A8500, 512, 0x0809A8AC),
-    "moves": (0x087F05A8, 0x08E73E88, True, 0x083A8700, 768, 0x0809A8C0),
-    "contest": (0x087F071C, 0x08E74688, True, 0x087F071C, 376, None),
+    # TODO(待移植 sub_80A1334): 框页（moves/contest）暂用 JP map，几何与日版一致；
+    # 官方绘制移植后再切回 CN map，恢复框页中文标签。
+    # "moves": (0x087F05A8, 0x08E73E88, True, 0x083A8700, 768, 0x0809A8C0),
+    # "contest": (0x087F071C, 0x08E74688, True, 0x087F071C, 376, None),
 }
 GFX_DEST = 0x08208900
 GFX_LIMIT = 0x08209400 - GFX_DEST

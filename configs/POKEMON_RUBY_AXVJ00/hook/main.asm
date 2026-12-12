@@ -43,7 +43,8 @@
 .include "./patches/pokedex.asm"
 .include "./patches/summary_name.asm"
 .include "./patches/summary_name_pos.asm"
-.include "./patches/summary_contest_box.asm"
+; TODO(待移植 sub_80A1334): 表演/干扰框拉长补丁已停用；框页暂用 JP map 几何，待官方绘制移植后恢复。
+; .include "./patches/summary_contest_box.asm"
 .include "./patches/start_menu.asm"
 .include "./patches/save_menu.asm"
 .include "./patches/lv_healthbox.asm"

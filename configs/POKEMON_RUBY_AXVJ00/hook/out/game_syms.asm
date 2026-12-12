@@ -13,7 +13,7 @@ UnusedPrintDecimalNum_Hook equ 0x08800488
 SummaryScreen_PrintTrainerMemo_Hook equ 0x08800494
 SummaryScreen_NameLayoutTiles_Hook equ 0x088004a0
 SummaryPanel_ExtendBg3 equ 0x08803e1c
-SummaryTask_After equ 0x08803ed0
+SummaryTask_After equ 0x08803e58
 SummaryPage_After equ 0x08803e38
 DrawOptionMenuChoice_Hook equ 0x088004ac
 PokeNav_PrintMenuTip_Hook equ 0x088004b8
@@ -48,4 +48,4 @@ PartyName_AdjustX equ 0x088024d8
 BoxPanel_Name_Entry equ 0x088005e4
 BoxPanel_Row4_Buf equ 0x08800604
 TextTile_InjectEnd equ 0x08800aa8
-PokeNav_SearchListRowText_Inject equ 0x08804ce0
+PokeNav_SearchListRowText_Inject equ 0x08804c78

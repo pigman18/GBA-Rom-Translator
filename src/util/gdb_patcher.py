@@ -468,6 +468,38 @@ JP_PAL_UNFADED = 0x0202E7E8     # gPlttBufferUnfaded（LoadPalette 目标 1）
 JP_PAL_DECOMP_BUF = 0x0202F0BC  # sPaletteDecompressionBuffer（LoadCompressedPalette 中转）
 
 
+@handler("AbilityPageVRAM")
+def _on_ability_page_vram(
+    gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]
+) -> None:
+    """摘要页操作期：每次 MenuPrint 命中都 dump VRAM/PAL/IO，事后挑能力页那一份。"""
+    lr = regs.get("r14", 0) & ~1
+    if not (0x0809C000 <= lr < 0x080A0000):
+        return
+    buf = regs.get("r0", 0)
+    data = _read_ff_text(gdb, buf)
+    text = ctx.text_of(data)
+    left = regs.get("r1", 0) & 0xFF
+    top = regs.get("r2", 0) & 0xFF
+    if not ctx._hit((text, left, top)):
+        return
+    io = bytes(gdb.read_mem(0x04000000, 0x60))
+    if len(io) < 0x20:
+        return
+    import struct as _struct
+
+    cnt = [_struct.unpack_from("<H", io, 8 + i * 2)[0] for i in range(4)]
+    sc = [_struct.unpack_from("<H", io, 0x10 + i * 2)[0] for i in range(4)]
+    ctx.log(
+        f"\n[AbilityPageVRAM] lr=0x{lr:08X} left={left} top={top} text={text!r}\n"
+        f"  DISPCNT=0x{_struct.unpack_from('<H', io, 0)[0]:04X} "
+        f"BGCNT={' '.join('%04X' % c for c in cnt)}\n"
+        f"  BGCHAR={' '.join(str((c >> 2) & 3) for c in cnt)} "
+        f"BGMAP={' '.join(hex(((c >> 8) & 0x1F) * 0x800) for c in cnt)} "
+        f"SCROLL={' '.join('%d,%d' % (s & 0x1FF, s & 0x1FF) for s in sc)}"
+    )
+
+
 @handler("CardBackEntry")
 def _on_card_back_entry(
     gdb: GdbClient, regs: dict, ctx: Ctx, cfg: dict[str, Any]

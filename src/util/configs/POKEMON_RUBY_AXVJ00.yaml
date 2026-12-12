@@ -476,6 +476,12 @@ gdb:
   address: '0x08800000'
   description: 文本引擎入口（EngineEntry）：抓 window 的 textMode/fontNum 与 F7 token
   default: false
+- name: AbilityPageVRAM
+  address: '0x0806F16C'
+  description: 摘要能力页文本打印点；命中时 dump VRAM/PAL/IO
+  default: false
+  cfg:
+    charmap: configs/POKEMON_RUBY_AXVJ00/charmap.txt
 - name: VramStore
   address: '0x0880108C'
   description: grid_pair_store 内联 VRAM 写：抓实际地址
